@@ -1,0 +1,8 @@
+{
+  "name": "lot61-digital-barista",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Conversational LOT61 coffee knowledge chatbot",
+  "scripts": {"dev": "vercel dev"},
+  "engines": {"node": ">=20"}
+}

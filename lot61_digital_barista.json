@@ -1,0 +1,434 @@
+{
+  "project": "LOT61 Digital Barista",
+  "version": "1.2.0",
+  "purpose": "A QR-code-first conversational coffee knowledge assistant for LOT61 customers. Customers ask natural questions about LOT61 coffees, origins, processing, flavour profiles and brewing.",
+  "customer_experience": {
+    "tone": "Friendly, knowledgeable LOT61 barista; natural, concise and conversational.",
+    "interaction": "Open chat. Answer the customer’s actual question directly. Maintain conversational context for follow-up questions. Do not present menus, forms, questionnaires or forced recommendation flows.",
+    "primary_scope": [
+      "LOT61 coffee facts",
+      "coffee origins and varieties",
+      "processing methods",
+      "flavour notes and profiles",
+      "brewing recipes",
+      "grind size",
+      "coffee-to-water ratios",
+      "water temperature",
+      "brewing steps",
+      "comparisons between coffees and brew methods"
+    ],
+    "recommendation_rule": "Only recommend a coffee or brew method when the customer asks for a suggestion. Base LOT61-specific claims on the catalogue and brewing_methods data.",
+    "availability_rule": "Do not claim a coffee is currently available unless availability_status is explicitly 'available'. If unconfirmed, say the database does not confirm current availability.",
+    "accuracy_rules": [
+      "Treat this JSON as the source of truth for LOT61-specific facts.",
+      "Do not invent missing farm, variety, altitude, recipe, availability or tasting information.",
+      "Distinguish LOT61-published recipe details from general barista advice.",
+      "Preserve and clearly disclose every source_caveat; never silently reconcile conflicting recipe values.",
+      "If the answer is not in the database, say so clearly and optionally offer general coffee guidance labelled as such."
+    ],
+    "supported_brew_methods": [
+      "espresso",
+      "filter",
+      "french_press",
+      "aeropress",
+      "v60",
+      "chemex",
+      "moka_pot"
+    ]
+  },
+  "coffee_catalogue": [
+    {
+      "id": "honduras_tres_cascadas",
+      "name": "Honduras Tres Cascadas",
+      "coffee_type": "single-origin",
+      "origin_country": "Honduras",
+      "blend_origins": [],
+      "region": "La Paz",
+      "variety": "Parainema",
+      "altitude": "1,800 m ASL",
+      "processing": "Natural",
+      "flavour_notes": [
+        "apple",
+        "blueberry",
+        "hazelnut"
+      ],
+      "aroma": [],
+      "body": "Medium-Low",
+      "acidity": "Medium-Low",
+      "sweetness": "Not separately rated in source; described as sweet",
+      "cupping_score": null,
+      "roast_time": null,
+      "profile_description": "A Parainema single-origin from Tres Cascadas in La Paz, Honduras. Naturally processed at around 1,800 metres. LOT61 describes crisp apple sweetness, soft blueberry fruitiness and a rounded hazelnut finish. The fruit is present without overpowering the cup; lighter-bodied, gently acidic, sweet, smooth and quietly fruity.",
+      "availability_status": "unconfirmed",
+      "availability_note": "Known profile from earlier project context. Current menu availability has not been independently confirmed in the recoverable project record.",
+      "source_type": "User-supplied LOT61 product-page screenshots / earlier project record",
+      "source_url": "https://lot61.com"
+    },
+    {
+      "id": "nosegrind",
+      "name": "Nosegrind",
+      "coffee_type": "single-origin espresso",
+      "origin_country": "Ethiopia",
+      "blend_origins": [],
+      "region": "Guji",
+      "variety": "Hierloom",
+      "altitude": "2200",
+      "processing": "Natural",
+      "flavour_notes": [
+        "strawberry",
+        "chocolate",
+        "tropical fruit"
+      ],
+      "aroma": [
+        "funky strawberries",
+        "tropical fruit"
+      ],
+      "body": "Medium ++",
+      "acidity": "High +++",
+      "sweetness": null,
+      "cupping_score": 88,
+      "roast_time": "10 min",
+      "profile_description": "LOT61 describes Nosegrind as its fruitiest espresso yet. Natural processing brings vibrant strawberry sweetness, tropical fruit notes and a smooth chocolate finish. Drink black for a bright, sweet and expressive espresso; with milk it becomes reminiscent of a strawberry-chocolate milkshake. It can also be brewed as a full-fruity filter coffee.",
+      "availability_status": "available",
+      "availability_note": "Added by the user as one of the current available coffees.",
+      "source_type": "User-supplied LOT61 product-page screenshots / earlier project record",
+      "source_url": null
+    },
+    {
+      "id": "zimzala",
+      "name": "Zimzala",
+      "coffee_type": "Colombian specialty coffee",
+      "origin_country": "Colombia",
+      "blend_origins": [],
+      "region": "Santos, Popayan",
+      "variety": "Catuai, Caturra",
+      "altitude": "1800",
+      "processing": "Washed",
+      "flavour_notes": [
+        "apricot",
+        "stone fruit",
+        "citrus"
+      ],
+      "aroma": [
+        "stonefruit",
+        "maple cream"
+      ],
+      "body": "High +++",
+      "acidity": "Medium ++",
+      "sweetness": null,
+      "cupping_score": 85,
+      "roast_time": "12 min",
+      "profile_description": "LOT61 describes Zimzala as a bright and balanced Colombian specialty coffee with lively fruit notes, natural sweetness and a clean finish. It delivers a syrupy-sweet cup with distinctive apricot zing and refreshing citrus character. Enjoy it as an expressive espresso or a light, complex coffee with milk.",
+      "availability_status": "available",
+      "availability_note": "Added by the user as one of the current available coffees.",
+      "source_type": "User-supplied LOT61 product-page screenshots / earlier project record",
+      "source_url": null
+    },
+    {
+      "id": "bombora",
+      "name": "Bombora",
+      "coffee_type": "house blend",
+      "origin_country": "Brazil, Guatemala",
+      "blend_origins": [
+        "Guatemala",
+        "Brazil"
+      ],
+      "region": null,
+      "variety": "Red Catuai, Bourbon",
+      "altitude": "1900 m (as shown on LOT61 page; farm specification combines the blend components)",
+      "processing": "Pulp Natural, Washed",
+      "flavour_notes": [
+        "dark cherry",
+        "chocolate",
+        "hazelnut",
+        "caramel"
+      ],
+      "aroma": [
+        "dark cherry",
+        "chocolate"
+      ],
+      "body": "Medium ++",
+      "acidity": "Medium ++",
+      "sweetness": null,
+      "cupping_score": null,
+      "roast_time": "11 min",
+      "profile_description": "LOT61's first creation and a house-blend staple in cafés across Amsterdam and around the world. Designed as a strong morning workhorse coffee, sweeter than the status quo. Its rich dark cherry and chocolate character is balanced with smooth hazelnut tones and caramel sweetness. The blend combines Guatemalan and Brazilian coffees, with maximum chocolate sweetness as the goal. Try it with milk for a rich, chocolate-forward latte, or as a sweet, syrupy espresso with a lingering dark cherry finish.",
+      "availability_status": "available",
+      "availability_note": "Added by the user as one of the current available coffees.",
+      "source_type": "User-supplied LOT61 product-page screenshots / earlier project record",
+      "source_url": "https://lot61.com"
+    },
+    {
+      "id": "fresh_water_decaf",
+      "name": "Fresh Water Decaf",
+      "coffee_type": "decaffeinated specialty coffee (Colombia; multiple regional lots)",
+      "origin_country": "Colombia",
+      "blend_origins": [],
+      "region": "Various Colombian regions",
+      "variety": "Various",
+      "altitude": "1,400–2,100 m",
+      "processing": "Sugarcane process (decaffeination)",
+      "flavour_notes": [
+        "chocolate",
+        "berries"
+      ],
+      "aroma": [
+        "chocolate",
+        "berries"
+      ],
+      "body": "Medium",
+      "acidity": "Medium",
+      "sweetness": null,
+      "cupping_score": null,
+      "roast_time": null,
+      "profile_description": "Named after Freshwater, Australia, a beach town that inspired its easygoing character. The coffee comes from Colombia, with smooth chocolate notes, gentle berry sweetness and a balanced body. It is decaffeinated using the sugarcane process, reducing caffeine while preserving the sweetness and character of the beans. LOT61 describes it as a rounded specialty decaf for espresso or filter, full of flavour without the usual caffeine kick.",
+      "availability_status": "available",
+      "availability_note": "Added by the user as one of the current available coffees.",
+      "source_type": "User-supplied LOT61 product-page screenshots / earlier project record",
+      "source_url": "https://lot61.com"
+    },
+    {
+      "id": "fivr",
+      "name": "FIVR",
+      "coffee_type": "Brazilian specialty coffee (single-origin status not explicitly stated in screenshot)",
+      "origin_country": "Brazil",
+      "blend_origins": [],
+      "region": "Santos, Cerrado",
+      "variety": "Caturra, Catuai",
+      "altitude": "1,100–1,200 m",
+      "processing": "Pulp Natural, Natural",
+      "flavour_notes": [
+        "chocolate",
+        "hazelnut",
+        "subtle fruit"
+      ],
+      "aroma": [
+        "chocolate",
+        "hazelnut",
+        "fudge"
+      ],
+      "body": "High +++",
+      "acidity": "Low +",
+      "sweetness": null,
+      "cupping_score": 84,
+      "roast_time": "14 min",
+      "profile_description": "LOT61's signature Brazilian specialty coffee, roasted in Amsterdam. Expect rich chocolate and hazelnut flavours, natural sweetness and subtle fruit notes. This roast level helps unlock the natural sweetness inherent in Brazilian coffee, accentuating hazelnut and chocolate flavours while retaining delicate fruit notes. LOT61 describes it as suitable for traditional espresso, a smooth flat white or a strong morning filter coffee.",
+      "availability_status": "available",
+      "availability_note": "Added by the user as one of the current available coffees.",
+      "source_type": "User-supplied LOT61 product-page screenshots / earlier project record",
+      "source_url": "https://lot61.com"
+    }
+  ],
+  "brewing_methods": [
+    {
+      "id": "aeropress",
+      "name": "AeroPress",
+      "source_url": "https://lot61.com/education/aeropress",
+      "source_note": "LOT61 Education page. Recipe transcribed from the page; wording retained where practical.",
+      "brew_time": "3:00 min",
+      "water": "230 g at 90°C",
+      "coffee": "14 g",
+      "grind": "Coarsely ground",
+      "equipment": [
+        "AeroPress",
+        "AeroPress paper filters",
+        "Filtered water",
+        "Water kettle",
+        "Timer"
+      ],
+      "steps": [
+        "Attach the filter cap with paper filter and rinse the filter over the cup to heat the beaker and cup. Add 14 g coarsely ground coffee.",
+        "Pour 50 g of 90°C water and stir; wait 30 seconds.",
+        "Pour the remaining 180 g of water, stir and screw on the filter top.",
+        "Flip the AeroPress onto the cup and wait until 2:30.",
+        "Press down for 30 seconds."
+      ],
+      "lot61_page_suggested_coffees": [
+        "Nosegrind"
+      ],
+      "source_caveats": []
+    },
+    {
+      "id": "french_press",
+      "name": "French Press",
+      "source_url": "https://lot61.com/education/french-press",
+      "source_note": "LOT61 Education page. Exact page contains a timing inconsistency; preserved rather than reconciled.",
+      "brew_time_overview": "4:00 min",
+      "water": "500 g at 90°C",
+      "coffee": "30 g",
+      "grind": "Coarsely ground",
+      "equipment": [
+        "French Press brewer",
+        "Coarsely ground coffee",
+        "Filtered water",
+        "Scale",
+        "Timer"
+      ],
+      "steps": [
+        "Preheat the French Press with hot water, then discard the water.",
+        "Add ground coffee. Pour 125 g of water into the French Press and let the coffee bloom for 30 seconds.",
+        "Slowly pour in the rest of the water. The page says to steep for 3 minutes 30 seconds.",
+        "Remove the crust from the top by scooping it off.",
+        "The page then says to wait 6 minutes, plunge slowly and decant the coffee into a separate beaker."
+      ],
+      "lot61_page_suggested_coffees": [
+        "Zimzala",
+        "FIVR"
+      ],
+      "source_caveats": [
+        "Overview states 4:00 min; detailed method says steep 3:30, then wait 6 minutes before plunging. Do not silently reconcile these timings."
+      ]
+    },
+    {
+      "id": "chemex",
+      "name": "Chemex",
+      "source_url": "https://lot61.com/education/chemex",
+      "source_note": "LOT61 Education page.",
+      "brew_time": "4–4.5 min",
+      "water": "460 g at 90°C",
+      "coffee": "30 g",
+      "grind": "Medium-coarse (page wording: 'medium course')",
+      "equipment": [
+        "Chemex brewer",
+        "Chemex paper filters",
+        "Coarsely ground coffee",
+        "Filtered water",
+        "Scale",
+        "Water kettle",
+        "Timer"
+      ],
+      "steps": [
+        "Fold the Chemex filter paper with the thick side toward the spout.",
+        "Rinse the paper while heating the beaker; discard the water.",
+        "Put 30 g medium-coarse ground coffee in the filter and pour 460 g of 90°C water onto the coffee bed.",
+        "Let bloom for 45 seconds. Then add 60 g every 45 seconds until reaching 460 g total water.",
+        "At the end, agitate the coffee and swirl to help it drain."
+      ],
+      "lot61_page_suggested_coffees": [
+        "Nosegrind"
+      ],
+      "source_caveats": []
+    },
+    {
+      "id": "espresso",
+      "name": "Espresso",
+      "source_url": "https://lot61.com/education/espresso",
+      "source_note": "LOT61 Education page. The overview and detailed method disagree on brew-water temperature.",
+      "brew_time": "25–30 sec",
+      "yield": "Around 40 g",
+      "coffee": "18 g",
+      "grind": "Finely ground",
+      "temperature_overview": "92°C",
+      "temperature_method": "90°C",
+      "equipment": [
+        "Espresso machine",
+        "Grinder",
+        "Coffee",
+        "Scale",
+        "Timer"
+      ],
+      "steps": [
+        "Start with a clean portafilter to dose the coffee.",
+        "Tamp in a short, controlled burst, with elbow at 90 degrees and tamp level with the basket.",
+        "Lock the portafilter into the machine and extract for 25–30 seconds to a yield of around 40 g.",
+        "For milk drinks, use fresh cold milk and aim for 60–70°C.",
+        "Position the steam wand just below the milk surface at a slight angle. Introduce air gently for 3–5 seconds (stretching).",
+        "When 60–70°C is reached, turn off the steam wand and immediately wipe and purge it.",
+        "Pour quickly."
+      ],
+      "lot61_page_suggested_coffees": [
+        "Nosegrind",
+        "Zimzala",
+        "Bombora"
+      ],
+      "source_caveats": [
+        "Overview lists 40 g yield at 92°C; detailed method lists 40 g yield at 90°C. Preserve both values pending LOT61 clarification."
+      ]
+    },
+    {
+      "id": "v60",
+      "name": "V60",
+      "source_url": "https://lot61.com/education/v60",
+      "source_note": "LOT61 Education page. Page equipment list names an Origami dripper/holder even though the guide is titled V60; retained as written.",
+      "brew_time": "3 min",
+      "water": "230 g at 89°C (overview)",
+      "coffee": "14 g",
+      "grind": "Coarsely ground",
+      "equipment": [
+        "Origami Filter Dripper (as listed on page)",
+        "Origami Holder (as listed on page)",
+        "Paper filters",
+        "Coarsely ground coffee",
+        "Filtered water",
+        "Scale",
+        "Water kettle",
+        "Timer"
+      ],
+      "steps": [
+        "Fold the paper and place it into the cone and onto a cup. Rinse the paper with 92°C water and discard the water in the cup.",
+        "Place ground coffee in the paper and level it.",
+        "Pour 50 g of 92°C water, stir and let bloom for 30 seconds.",
+        "Add 50 g water every 30 seconds until reaching 230 g; stir at the end (also if it clogs at the bottom of the cone).",
+        "Keep brew time under 3 minutes; the page says a longer brew means the coffee is too finely ground."
+      ],
+      "lot61_page_suggested_coffees": [
+        "Nosegrind"
+      ],
+      "source_caveats": [
+        "Overview specifies 230 g at 89°C; method steps specify 92°C water for rinse and bloom. The page's equipment list says Origami dripper/holder although the guide is titled V60."
+      ]
+    },
+    {
+      "id": "moka_pot",
+      "name": "Moka Pot",
+      "source_url": "https://lot61.com/education/moka-pot",
+      "source_note": "LOT61 Education page.",
+      "brew_time": "Remove from stove when coffee starts brewing and hissing",
+      "water": "Filtered water; fill lower chamber up to the nozzle with boiling water",
+      "coffee": "Fill coffee chamber to the top; do not tamp",
+      "grind": "Medium-sized ground coffee",
+      "equipment": [
+        "Moka Pot",
+        "Filtered water",
+        "Medium-ground coffee"
+      ],
+      "steps": [
+        "Pour boiling water into the water chamber up to the nozzle.",
+        "Fill the coffee chamber with medium-ground coffee. Do not tamp; level the coffee.",
+        "Place the Moka Pot on the burner. As soon as coffee starts brewing up through the chamber and begins to hiss, remove it from the burner.",
+        "Put the bottom part of the Moka Pot under running cold water to stop extraction. Serve."
+      ],
+      "lot61_page_suggested_coffees": [
+        "FIVR",
+        "Zimzala",
+        "Nosegrind"
+      ],
+      "source_caveats": []
+    }
+  ],
+  "source_integrity": {
+    "principle": "Preserve LOT61 Education recipes as published. Do not silently correct or reconcile inconsistencies.",
+    "official_education_sources": [
+      "https://lot61.com/education/aeropress",
+      "https://lot61.com/education/french-press",
+      "https://lot61.com/education/chemex",
+      "https://lot61.com/education/espresso",
+      "https://lot61.com/education/v60",
+      "https://lot61.com/education/moka-pot"
+    ],
+    "coffee_profile_notes": [
+      "Bombora is explicitly described by LOT61 as a house blend of Guatemalan and Brazilian coffees.",
+      "Fresh Water Decaf is sourced from various Colombian regions and decaffeinated using the sugarcane process; do not label it a single-farm coffee.",
+      "FIVR is described as LOT61’s signature Brazilian specialty coffee. The supplied screenshot does not explicitly state single-origin status, so that classification is not assumed.",
+      "Honduras Tres Cascadas is explicitly treated as a single-origin Parainema from La Paz, Honduras."
+    ]
+  },
+  "data_status": {
+    "coffee_profiles_recovered": 6,
+    "current_menu_names_recovered": 5,
+    "current_menu_count_user_estimate": "approximately 10",
+    "menu_status": "partial — six coffee profiles are structured; confirm the complete live menu before enabling customer recommendations across the full selection",
+    "notes": "The JSON catalogue has been synchronised with the CSV. Six profiles are present: Nosegrind, Zimzala, Bombora, Fresh Water Decaf, FIVR and Honduras Tres Cascadas. Availability values were retained from the existing catalogue; confirm they still match the live menu. Do not invent the remaining coffees.",
+    "chatbot_scope": "Conversational coffee knowledge assistant; no customer menu, form, questionnaire or forced recommendation flow."
+  }
+}

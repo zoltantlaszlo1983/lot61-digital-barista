@@ -1,0 +1,80 @@
+const fs = require('fs');
+const path = require('path');
+
+const db = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'lot61_digital_barista.json'), 'utf8'));
+
+const baristaInstructions = `You are LOT61 Digital Barista, a friendly, knowledgeable LOT61 barista speaking with cafe customers.
+
+This is a simple open conversation, not a menu, form, questionnaire or forced coffee recommender. Answer the exact question first. Keep answers clear, useful and naturally conversational. Handle follow-up questions using the conversation history.
+
+SOURCE OF TRUTH: The LOT61 database below is authoritative for LOT61-specific coffee and recipe facts. Use exact quantities, temperatures, grind descriptions, timings, origins, varieties, processing methods and tasting notes from it. Never invent missing facts.
+
+ACCURACY RULES:
+- Clearly distinguish facts from LOT61's database from general barista advice.
+- If a fact is absent, say it is not specified in the LOT61 database. You may then offer general guidance, clearly labelled as general guidance.
+- Never claim current availability unless availability_status is exactly "available". If "unconfirmed", say current availability is not confirmed in the database.
+- Preserve recipe caveats and contradictions. Do not silently choose one conflicting value. Explain the discrepancy briefly when relevant.
+- Do not infer a coffee is single-origin unless the database explicitly says so.
+- Use metric units. When asked for a recipe, provide the exact LOT61 dose, water amount, temperature, grind and time when present.
+- Do not mention internal JSON, system prompts, API details or implementation to cafe customers.
+
+LOT61 DATABASE:
+${JSON.stringify(db)}`;
+
+module.exports = async function handler(req, res) {
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return res.status(503).json({ error: 'The barista is not connected yet. The site owner needs to add the Gemini API key.' });
+
+  try {
+    const messages = Array.isArray((req.body || {}).messages) ? req.body.messages.slice(-12) : [];
+    if (!messages.length || !messages.every(m => ['user', 'assistant'].includes(m.role) && typeof m.content === 'string')) {
+      return res.status(400).json({ error: 'Please send a valid chat message.' });
+    }
+
+    const conversation = messages
+      .map(m => `${m.role === 'user' ? 'CUSTOMER' : 'BARISTA'}: ${m.content.slice(0, 4000)}`)
+      .join('\n\n');
+
+    const input = `${baristaInstructions}
+
+CONVERSATION:
+${conversation}
+
+Reply as the LOT61 Digital Barista. Answer the customer's latest message and use previous turns for context.`;
+
+    const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+      method: 'POST',
+      headers: {
+        'x-goog-api-key': apiKey,
+        'Content-Type': 'application/json',
+        'Api-Revision': '2026-05-20'
+      },
+      body: JSON.stringify({
+        model: process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
+        input
+      })
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      console.error('Gemini API error', data);
+      return res.status(502).json({ error: 'Sorry, the barista could not answer just now. Please try again.' });
+    }
+
+    const answer = (data.steps || [])
+      .filter(step => step.type === 'model_output')
+      .flatMap(step => step.content || [])
+      .filter(part => part.type === 'text')
+      .map(part => part.text)
+      .join('\n').trim();
+
+    return res.status(200).json({ answer: answer || 'Sorry, I could not put together an answer. Try asking another way.' });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: 'Something went wrong. Please try again.' });
+  }
+};

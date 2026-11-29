@@ -253,7 +253,7 @@
       "name": "French Press",
       "source_url": "https://lot61.com/education/french-press",
       "source_note": "LOT61 Education page. Exact page contains a timing inconsistency; preserved rather than reconciled.",
-      "brew_time_overview": "4:00 min",
+      "brew_time_overview": "3:30 min",
       "water": "500 g at 90°C",
       "coffee": "30 g",
       "grind": "Coarsely ground",
@@ -276,7 +276,7 @@
         "FIVR"
       ],
       "source_caveats": [
-        "Overview states 4:00 min; detailed method says steep 3:30, then wait 6 minutes before plunging. Do not silently reconcile these timings."
+        ""The overview lists a 4:00 min brew time. The detailed instructions mention steeping for 3:30 min, followed by a further 6-minute wait. These timings conflict. Use 4:00 min as the overview reference, but do not present it as a verified total extraction time.""
       ]
     },
     {

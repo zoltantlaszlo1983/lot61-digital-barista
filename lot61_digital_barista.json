@@ -430,5 +430,34 @@
     "menu_status": "partial — six coffee profiles are structured; confirm the complete live menu before enabling customer recommendations across the full selection",
     "notes": "The JSON catalogue has been synchronised with the CSV. Six profiles are present: Nosegrind, Zimzala, Bombora, Fresh Water Decaf, FIVR and Honduras Tres Cascadas. Availability values were retained from the existing catalogue; confirm they still match the live menu. Do not invent the remaining coffees.",
     "chatbot_scope": "Conversational coffee knowledge assistant; no customer menu, form, questionnaire or forced recommendation flow."
-  }
+  },.
+    "store_locations": [
+    {
+      "name": "LOT61 Amsterdam Centraal",
+      "address": "Oosterdoksstraat 4, 1011 DK Amsterdam, Netherlands",
+      "opening_hours": {
+        "monday_friday": "06:30-20:00",
+        "saturday_sunday": "07:00-20:00"
+      },
+      "google_maps": "https://www.google.com/maps/search/?api=1&query=LOT61+Amsterdam+Centraal"
+    },
+    {
+      "name": "LOT61 Kinkerstraat",
+      "address": "Kinkerstraat 112, 1053 ED Amsterdam, Netherlands",
+      "opening_hours": {
+        "monday_friday": "08:00-18:00",
+        "saturday_sunday": "09:00-18:00"
+      },
+      "google_maps": "https://www.google.com/maps/search/?api=1&query=LOT61+Kinkerstraat+Amsterdam"
+    },
+    {
+      "name": "LOT61 Hendrik Jacobszstraat",
+      "address": "Hendrik Jacobszstraat 18, 1075 PD Amsterdam, Netherlands",
+      "opening_hours": {
+        "monday_friday": "07:30-17:00",
+        "saturday_sunday": "08:30-17:00"
+      },
+      "google_maps": "https://www.google.com/maps/search/?api=1&query=LOT61+Hendrik+Jacobszstraat+Amsterdam"
+    }
+  ]
 }

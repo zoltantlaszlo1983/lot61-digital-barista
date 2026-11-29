@@ -430,7 +430,7 @@
     "menu_status": "partial — six coffee profiles are structured; confirm the complete live menu before enabling customer recommendations across the full selection",
     "notes": "The JSON catalogue has been synchronised with the CSV. Six profiles are present: Nosegrind, Zimzala, Bombora, Fresh Water Decaf, FIVR and Honduras Tres Cascadas. Availability values were retained from the existing catalogue; confirm they still match the live menu. Do not invent the remaining coffees.",
     "chatbot_scope": "Conversational coffee knowledge assistant; no customer menu, form, questionnaire or forced recommendation flow."
-  },.
+  },
     "store_locations": [
     {
       "name": "LOT61 Amsterdam Centraal",

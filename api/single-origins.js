@@ -92,7 +92,99 @@ function nameFromURL(url) {
   }
 }
 
+
 async function getProductDetails(productUrl) {
+  try {
+    const response = await fetch(productUrl, {
+      headers: {
+        Accept: 'text/html'
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error(`Product page returned ${response.status}`);
+    }
+
+    const html = await response.text();
+
+    // Find the structured product information.
+    const scripts = html.matchAll(
+      /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi
+    );
+
+    let product = null;
+
+    function findProduct(data) {
+      if (!data) return null;
+
+      if (Array.isArray(data)) {
+        for (const item of data) {
+          const found = findProduct(item);
+          if (found) return found;
+        }
+        return null;
+      }
+
+      if (typeof data !== 'object') return null;
+
+      const types = Array.isArray(data['@type'])
+        ? data['@type']
+        : [data['@type']];
+
+      if (types.includes('Product') && data.description) {
+        return data;
+      }
+
+      for (const value of Object.values(data)) {
+        const found = findProduct(value);
+        if (found) return found;
+      }
+
+      return null;
+    }
+
+    for (const script of scripts) {
+      try {
+        const json = JSON.parse(script[1]);
+        product = findProduct(json);
+
+        if (product) break;
+      } catch (error) {
+        continue;
+      }
+    }
+
+    if (!product || !product.description) {
+      throw new Error(
+        'Full product description not found in structured data'
+      );
+    }
+
+    const description = decodeHTML(
+      product.description.replace(/<[^>]*>/g, ' ')
+        .replace(/\s+/g, ' ')
+    );
+
+    return {
+      name: decodeHTML(
+        product.name || nameFromURL(productUrl)
+      ),
+      description,
+      url: productUrl
+    };
+
+  } catch (error) {
+    console.error('Product information error:', error);
+
+    return {
+      name: nameFromURL(productUrl),
+      description:
+        'The full product description could not be retrieved.',
+      url: productUrl
+    };
+  }
+}
+
   try {
     const response = await fetch(productUrl, {
       headers: {

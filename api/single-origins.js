@@ -26,9 +26,10 @@ function parseCSV(csv) {
       cell = '';
     } else if ((char === '\n' || char === '\r') && !quoted) {
       if (char === '\r' && csv[i + 1] === '\n') i++;
+
       row.push(cell.trim());
 
-      if (row.some(v => v !== '')) rows.push(row);
+      if (row.some(value => value !== '')) rows.push(row);
 
       row = [];
       cell = '';
@@ -38,13 +39,14 @@ function parseCSV(csv) {
   }
 
   row.push(cell.trim());
-  if (row.some(v => v !== '')) rows.push(row);
+
+  if (row.some(value => value !== '')) rows.push(row);
 
   return rows;
 }
 
 // --------------------------------------------------
-// HTML TO CLEAN TEXT
+// HTML CLEANUP
 // --------------------------------------------------
 
 function decodeHTML(value = '') {
@@ -55,10 +57,6 @@ function decodeHTML(value = '') {
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&nbsp;/g, ' ')
-    .replace(/&rsquo;|&lsquo;/g, "'")
-    .replace(/&rdquo;|&ldquo;/g, '"')
-    .replace(/&ndash;/g, '–')
-    .replace(/&mdash;/g, '—')
     .replace(/&#(\d+);/g, (_, n) =>
       String.fromCodePoint(Number(n))
     )
@@ -68,41 +66,18 @@ function decodeHTML(value = '') {
     .trim();
 }
 
-function htmlToText(html = '') {
+function cleanHTML(html = '') {
   return decodeHTML(
     String(html)
-      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<\/(p|div|section|h[1-6]|li|article)>/gi, '\n\n')
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<(br|\/p|\/div|\/h[1-6]|\/li|\/section)[^>]*>/gi, '\n')
       .replace(/<[^>]*>/g, ' ')
       .replace(/[ \t]+/g, ' ')
       .replace(/\n\s+/g, '\n')
       .replace(/\n{3,}/g, '\n\n')
   ).trim();
 }
-
-// --------------------------------------------------
-// PRODUCT NAME FROM URL
-// --------------------------------------------------
-
-function nameFromURL(url) {
-  try {
-    const slug = new URL(url).pathname
-      .split('/')
-      .filter(Boolean)
-      .pop();
-
-    return slug.replace(/[-_]+/g, ' ')
-      .replace(/\b\w/g, c => c.toUpperCase());
-  } catch {
-    return 'LOT61 Single-Origin Coffee';
-  }
-}
-
-// --------------------------------------------------
-// PRODUCT PAGE METADATA
-// --------------------------------------------------
 
 function getMeta(html, key) {
   const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -126,8 +101,23 @@ function getMeta(html, key) {
   return '';
 }
 
+function nameFromURL(url) {
+  try {
+    const slug = new URL(url).pathname
+      .split('/')
+      .filter(Boolean)
+      .pop();
+
+    return slug
+      .replace(/[-_]+/g, ' ')
+      .replace(/\b\w/g, letter => letter.toUpperCase());
+  } catch {
+    return 'LOT61 Single-Origin Coffee';
+  }
+}
+
 // --------------------------------------------------
-// FIND PRODUCT IN STRUCTURED DATA
+// FIND PRODUCT STRUCTURED DATA
 // --------------------------------------------------
 
 function findProduct(data) {
@@ -138,6 +128,7 @@ function findProduct(data) {
       const found = findProduct(item);
       if (found) return found;
     }
+
     return null;
   }
 
@@ -147,9 +138,7 @@ function findProduct(data) {
     ? data['@type']
     : [data['@type']];
 
-  if (types.includes('Product') && data.description) {
-    return data;
-  }
+  if (types.includes('Product')) return data;
 
   for (const value of Object.values(data)) {
     const found = findProduct(value);
@@ -160,62 +149,77 @@ function findProduct(data) {
 }
 
 // --------------------------------------------------
-// GET COMPLETE PRODUCT INFORMATION
+// VALIDATE LOT61 PRODUCT URL
+// --------------------------------------------------
+
+function getShopifyProductJSONURL(productUrl) {
+  const parsed = new URL(productUrl);
+
+  if (
+    !['lot61.com', 'www.lot61.com'].includes(parsed.hostname) ||
+    !['http:', 'https:'].includes(parsed.protocol)
+  ) {
+    throw new Error('Only official LOT61 product URLs are supported.');
+  }
+
+  const match = parsed.pathname.match(/^\/products\/([^/]+)/);
+
+  if (!match) {
+    throw new Error('Invalid LOT61 product URL.');
+  }
+
+  return `https://lot61.com/products/${match[1]}.js`;
+}
+
+// --------------------------------------------------
+// GET COMPLETE COFFEE DETAILS
 // --------------------------------------------------
 
 async function getProductDetails(productUrl) {
-  const fallbackName = nameFromURL(productUrl);
-
-  // FIRST: Try Shopify's full product JSON endpoint.
-  // This normally contains the complete product description,
-  // rather than just the short search-engine description.
-
   try {
-    const url = new URL(productUrl);
+    const shopifyURL = getShopifyProductJSONURL(productUrl);
 
-    const shopifyURL =
-      `${url.origin}${url.pathname.replace(/\/$/, '')}.js`;
+    // First choice: Shopify product JSON.
+    // This contains the complete product description.
 
-    const response = await fetch(shopifyURL, {
+    const shopifyResponse = await fetch(shopifyURL, {
       headers: {
         Accept: 'application/json'
       }
     });
 
-    if (response.ok) {
-      const product = await response.json();
+    if (shopifyResponse.ok) {
+      const product = await shopifyResponse.json();
 
-      if (product && product.description) {
-        const description = htmlToText(product.description);
+      const description = cleanHTML(
+        product.body_html || product.description || ''
+      );
 
-        if (description.length > 30) {
-          return {
-            name: decodeHTML(product.title || fallbackName),
-            description,
-            url: productUrl,
-            source: 'Shopify full product description'
-          };
-        }
+      if (description.length > 30) {
+        return {
+          name: decodeHTML(product.title || nameFromURL(productUrl)),
+          description,
+          url: productUrl,
+          source: 'LOT61 product description'
+        };
       }
     }
-  } catch (error) {
-    console.error('Shopify product JSON lookup failed:', error);
-  }
 
-  // SECOND: Fall back to the original product page.
+    // Second choice: retrieve the product page itself.
 
-  try {
-    const response = await fetch(productUrl, {
+    const pageResponse = await fetch(productUrl, {
       headers: {
         Accept: 'text/html'
       }
     });
 
-    if (!response.ok) {
-      throw new Error(`Product page returned ${response.status}`);
+    if (!pageResponse.ok) {
+      throw new Error(
+        `Product page returned ${pageResponse.status}`
+      );
     }
 
-    const html = await response.text();
+    const html = await pageResponse.text();
 
     let product = null;
 
@@ -235,31 +239,33 @@ async function getProductDetails(productUrl) {
     const name =
       (product && product.name) ||
       getMeta(html, 'og:title') ||
-      fallbackName;
+      nameFromURL(productUrl);
 
-    const description =
+    const description = cleanHTML(
       (product && product.description) ||
       getMeta(html, 'og:description') ||
-      getMeta(html, 'description');
+      getMeta(html, 'description') ||
+      ''
+    );
 
     return {
       name: decodeHTML(name),
-      description: description
-        ? htmlToText(description)
-        : 'The complete product description could not be retrieved.',
+      description:
+        description ||
+        'The full product description could not be retrieved.',
       url: productUrl,
-      source: 'Product page fallback'
+      source: 'LOT61 product page fallback'
     };
 
   } catch (error) {
-    console.error('Product information error:', error);
+    console.error('Product information error:', productUrl, error);
 
     return {
-      name: fallbackName,
+      name: nameFromURL(productUrl),
       description:
         'The product description could not be retrieved. Please check the LOT61 product page.',
       url: productUrl,
-      source: 'Fallback'
+      source: 'Retrieval failed'
     };
   }
 }
@@ -279,7 +285,7 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    // READ GOOGLE SHEETS
+    // Read Google Sheets.
 
     const sheetURL =
       `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv`;
@@ -303,7 +309,7 @@ module.exports = async function handler(req, res) {
       throw new Error('Google Sheet contains no coffee data');
     }
 
-    // READ COLUMN HEADINGS
+    // Read column headings.
 
     const headers = rows[0].map(header =>
       header.replace(/^\uFEFF/, '').trim().toLowerCase()
@@ -315,25 +321,25 @@ module.exports = async function handler(req, res) {
 
     if (activeIndex === -1 || urlIndex === -1) {
       throw new Error(
-        'Google Sheet must contain Active and Product Url columns'
+        'Google Sheet must contain Active and Product URL columns'
       );
     }
 
-    // FIND EVERY ACTIVE COFFEE
+    // Find every active and available coffee.
 
     const activeRows = rows.slice(1).filter(row => {
-      const active =
-        (row[activeIndex] || '').toLowerCase() === 'true';
+      const isActive =
+        (row[activeIndex] || '').trim().toLowerCase() === 'true';
 
-      const available =
+      const isAvailable =
         availableIndex === -1 ||
-        (row[availableIndex] || '').toLowerCase() === 'true';
+        (row[availableIndex] || '').trim().toLowerCase() === 'true';
 
       const productUrl = (row[urlIndex] || '').trim();
 
       return (
-        active &&
-        available &&
+        isActive &&
+        isAvailable &&
         /^https?:\/\//i.test(productUrl)
       );
     });
@@ -343,19 +349,18 @@ module.exports = async function handler(req, res) {
         available: false,
         count: 0,
         coffees: [],
-        message: 'There are currently no active single-origin coffees.'
+        message:
+          'There are currently no active single-origin coffees.'
       });
     }
 
-    // RETRIEVE ALL ACTIVE PRODUCT DESCRIPTIONS
+    // Retrieve complete information for every active coffee.
 
     const coffees = await Promise.all(
       activeRows.map(row =>
         getProductDetails(row[urlIndex].trim())
       )
     );
-
-    // RETURN COMPLETE LIVE DATABASE
 
     return res.status(200).json({
       available: true,
@@ -370,7 +375,8 @@ module.exports = async function handler(req, res) {
       available: false,
       count: 0,
       coffees: [],
-      error: 'Could not retrieve current single-origin information.'
+      error:
+        'Could not retrieve current single-origin information.'
     });
   }
 };

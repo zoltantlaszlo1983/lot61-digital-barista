@@ -1,5 +1,25 @@
 
-const ACTIVE_COFFEE = 'ethiopia-refisa';
+module.exports = async function handler(req, res) {
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store');
+
+  if (req.method !== 'GET') {
+    return res.status(405).json({
+      error: 'Method not allowed'
+    });
+  }
+
+  // Return EVERY coffee in the database
+  const coffees = Object.values(COFFEES);
+
+  return res.status(200).json({
+    available: coffees.length > 0,
+    count: coffees.length,
+    coffees: coffees
+  });
+};
+
+
 
 // ==========================================
 // LOT61 SINGLE ORIGIN DATABASE

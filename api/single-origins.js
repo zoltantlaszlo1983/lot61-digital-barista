@@ -7,8 +7,7 @@ const cheerio = require('cheerio');
 // GOOGLE SHEETS CONNECTION
 // ==========================================
 
-const SHEET_API_URL =
-  'https://script.google.com/macros/s/AKfycbyFuA8etiX25fT3qiatp8l50CAQaF0LMajFU9QgvZv3EjrjU46prH6CPflbE5auF37hyQ/exec';
+const SHEET_API_URL = process.env.SINGLE_ORIGIN_API_URL;
 
 // ==========================================
 // LOT61 SINGLE ORIGIN DATABASE
@@ -257,6 +256,12 @@ async function scrapeLot61Coffee(productUrl) {
 // ==========================================
 
 async function getActiveCoffeeUrls() {
+  if (!SHEET_API_URL) {
+    throw new Error(
+      'Missing SINGLE_ORIGIN_API_URL environment variable in Vercel.'
+    );
+  }
+
   const response = await fetch(SHEET_API_URL, {
     method: 'GET',
     redirect: 'follow',

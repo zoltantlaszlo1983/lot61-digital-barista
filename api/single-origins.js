@@ -1,5 +1,4 @@
 
-
 'use strict';
 
 const cheerio = require('cheerio');
@@ -85,7 +84,7 @@ In the cup, this coffee brings together juicy peach, bright lime, and a smooth c
 
 
 // ==========================================
-// LOT61 PRODUCT PAGE SCRAPER
+// TEXT EXTRACTION HELPERS
 // ==========================================
 
 function cleanText(text) {
@@ -94,57 +93,85 @@ function cleanText(text) {
     .trim();
 }
 
-function getHeadingValue($, headingText) {
-  const heading = $('h1, h2, h3, h4, h5, h6')
-    .filter((_, el) =>
-      cleanText($(el).text()).toLowerCase() ===
-      headingText.toLowerCase()
-    )
-    .first();
-
-  if (!heading.length) return '';
-
-  const parts = [];
-  let current = heading.next();
-
-  while (current.length) {
-    if (/^h[1-6]$/i.test(current[0].tagName)) break;
-
-    const value = cleanText(current.text());
-    if (value) parts.push(value);
-
-    current = current.next();
-  }
-
-  return cleanText(parts.join(' '));
+function isHeadingElement(element) {
+  return /^h[1-6]$/i.test(element.tagName || '');
 }
 
-function getCoffeeStory($, coffeeName) {
-  const heading = $('h1, h2, h3, h4')
-    .filter((_, el) =>
-      cleanText($(el).text()).toLowerCase() ===
-      `about ${coffeeName}`.toLowerCase()
-    )
-    .first();
+// Find a heading and collect the following text elements.
+// This does not assume that the heading and value are siblings.
+function getFollowingText($, headingText) {
+  const elements = $('body *').toArray();
 
-  if (!heading.length) return '';
+  const headingIndex = elements.findIndex(element =>
+    isHeadingElement(element) &&
+    cleanText($(element).text()).toLowerCase() ===
+      headingText.toLowerCase()
+  );
 
-  const paragraphs = [];
-  let current = heading.next();
+  if (headingIndex === -1) return '';
 
-  while (current.length) {
-    if (/^h[1-6]$/i.test(current[0].tagName)) break;
+  for (let i = headingIndex + 1; i < elements.length; i++) {
+    const element = elements[i];
 
-    if (current.is('p')) {
-      const paragraph = cleanText(current.text());
-      if (paragraph) paragraphs.push(paragraph);
+    if (isHeadingElement(element)) return '';
+
+    const tag = (element.tagName || '').toLowerCase();
+
+    if (!['p', 'span', 'dd', 'td', 'strong', 'div'].includes(tag)) {
+      continue;
     }
 
-    current = current.next();
+    // Ignore wrapper elements containing other text elements.
+    const hasTextChildren = $(element)
+      .find('p, span, dd, td, strong')
+      .length > 0;
+
+    if (hasTextChildren) continue;
+
+    const value = cleanText($(element).text());
+
+    if (value) return value;
+  }
+
+  return '';
+}
+
+
+// Collect paragraphs belonging to the coffee story.
+function getCoffeeStory($, coffeeName) {
+  const elements = $('body *').toArray();
+
+  const headingIndex = elements.findIndex(element =>
+    isHeadingElement(element) &&
+    cleanText($(element).text()).toLowerCase() ===
+      `about ${coffeeName}`.toLowerCase()
+  );
+
+  if (headingIndex === -1) return '';
+
+  const paragraphs = [];
+
+  for (let i = headingIndex + 1; i < elements.length; i++) {
+    const element = elements[i];
+
+    if (isHeadingElement(element)) break;
+
+    if ((element.tagName || '').toLowerCase() === 'p') {
+      const paragraph = cleanText($(element).text());
+
+      if (paragraph && !paragraphs.includes(paragraph)) {
+        paragraphs.push(paragraph);
+      }
+    }
   }
 
   return paragraphs.join('\n\n');
 }
+
+
+// ==========================================
+// LOT61 PRODUCT PAGE SCRAPER
+// ==========================================
 
 async function scrapeLot61Coffee(productUrl) {
   const url = new URL(productUrl);
@@ -174,38 +201,52 @@ async function scrapeLot61Coffee(productUrl) {
 
   const name = cleanText($('h1').first().text());
 
+  if (!name) {
+    throw new Error('Could not find the coffee name on the LOT61 page.');
+  }
+
+  const staticCoffee = Object.values(COFFEES).find(
+    coffee => coffee.name.toLowerCase() === name.toLowerCase()
+  );
+
+  const description =
+    getCoffeeStory($, name) ||
+    (staticCoffee ? staticCoffee.description : '');
+
   const coffee = {
     name,
     url: url.toString(),
 
-    description: getCoffeeStory($, name),
+    description,
 
     tastingNotes: {
-      flavours: getHeadingValue($, 'Flavour Notes'),
-      body: getHeadingValue($, 'Body'),
-      acidity: getHeadingValue($, 'Acidity'),
-      cuppingScore: getHeadingValue($, 'Cupping Score')
+      flavours: getFollowingText($, 'Flavour Notes'),
+      body: getFollowingText($, 'Body'),
+      acidity: getFollowingText($, 'Acidity'),
+      cuppingScore: getFollowingText($, 'Cupping Score')
     },
 
     farmSpecifications: {
-      country: getHeadingValue($, 'Country'),
-      region: getHeadingValue($, 'Region'),
-      cultivar: getHeadingValue($, 'Cultivar'),
-      altitude: getHeadingValue($, 'Altitude'),
-      processing: getHeadingValue($, 'Processing')
+      country: getFollowingText($, 'Country'),
+      region: getFollowingText($, 'Region'),
+      cultivar: getFollowingText($, 'Cultivar'),
+      altitude: getFollowingText($, 'Altitude'),
+      processing: getFollowingText($, 'Processing')
     },
 
     brewing: {
-      dose: getHeadingValue($, 'Dose'),
-      volume: getHeadingValue($, 'Volume'),
-      extraction: getHeadingValue($, 'Extraction')
+      method: staticCoffee ? staticCoffee.brewing.method : '',
+      dose: getFollowingText($, 'Dose') ||
+        (staticCoffee ? staticCoffee.brewing.dose : ''),
+      volume: getFollowingText($, 'Volume') ||
+        (staticCoffee ? staticCoffee.brewing.volume : ''),
+      extraction: getFollowingText($, 'Extraction') ||
+        (staticCoffee ? staticCoffee.brewing.extraction : '')
     }
   };
 
-  if (!coffee.name || !coffee.description) {
-    throw new Error(
-      'Could not extract the coffee name or full description.'
-    );
+  if (!coffee.description) {
+    throw new Error('Could not extract the coffee description.');
   }
 
   return coffee;
@@ -226,7 +267,7 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  // TEMPORARY SCRAPER TEST
+  // Test the live Honduras product page.
   if (req.query.scrape === 'honduras') {
     try {
       const coffee = await scrapeLot61Coffee(
@@ -245,7 +286,7 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  // Return EVERY coffee in the database
+  // Return every coffee in the database.
   const coffees = Object.values(COFFEES);
 
   return res.status(200).json({

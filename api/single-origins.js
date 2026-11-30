@@ -1,9 +1,9 @@
 
 const SHEET_ID = '1oHY-c7RxVte7zC2nfORMt-mCEzPSxAzQUXHo1_37XSM';
 
-// ==========================================
+// --------------------------------------------------
 // CSV PARSER
-// ==========================================
+// --------------------------------------------------
 
 function parseCSV(csv) {
   const rows = [];
@@ -49,12 +49,12 @@ function parseCSV(csv) {
   return rows;
 }
 
-// ==========================================
+// --------------------------------------------------
 // HTML HELPERS
-// ==========================================
+// --------------------------------------------------
 
-function decodeHTML(value) {
-  return String(value || '')
+function decodeHTML(value = '') {
+  return String(value)
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
@@ -62,10 +62,10 @@ function decodeHTML(value) {
     .replace(/&gt;/g, '>')
     .replace(/&nbsp;/g, ' ')
     .replace(/&#(\d+);/g, (_, n) =>
-      String.fromCharCode(Number(n))
+      String.fromCodePoint(Number(n))
     )
     .replace(/&#x([0-9a-f]+);/gi, (_, n) =>
-      String.fromCharCode(parseInt(n, 16))
+      String.fromCodePoint(parseInt(n, 16))
     )
     .trim();
 }
@@ -97,20 +97,19 @@ function nameFromURL(url) {
     const slug = new URL(url).pathname
       .split('/')
       .filter(Boolean)
-      .pop()
-      .replace(/[-_]+/g, ' ');
+      .pop();
 
-    return slug.replace(/\b\w/g, letter =>
-      letter.toUpperCase()
-    );
+    return slug
+      .replace(/[-_]+/g, ' ')
+      .replace(/\b\w/g, letter => letter.toUpperCase());
   } catch {
     return 'LOT61 Single-Origin Coffee';
   }
 }
 
-// ==========================================
-// FIND PRODUCT IN STRUCTURED DATA
-// ==========================================
+// --------------------------------------------------
+// FIND PRODUCT INFORMATION
+// --------------------------------------------------
 
 function findProduct(data) {
   if (!data) return null;
@@ -142,9 +141,9 @@ function findProduct(data) {
   return null;
 }
 
-// ==========================================
-// RETRIEVE PRODUCT DETAILS FROM LOT61
-// ==========================================
+// --------------------------------------------------
+// GET COMPLETE COFFEE DETAILS
+// --------------------------------------------------
 
 async function getProductDetails(productUrl) {
   try {
@@ -162,13 +161,11 @@ async function getProductDetails(productUrl) {
 
     const html = await response.text();
 
-    // Look for structured product information.
+    let product = null;
 
     const scripts = html.matchAll(
       /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi
     );
-
-    let product = null;
 
     for (const script of scripts) {
       try {
@@ -181,9 +178,6 @@ async function getProductDetails(productUrl) {
       }
     }
 
-    // Use product information when available.
-    // Otherwise fall back to page metadata.
-
     const name =
       (product && product.name) ||
       getMeta(html, 'og:title') ||
@@ -194,17 +188,15 @@ async function getProductDetails(productUrl) {
       (product && product.description) ||
       getMeta(html, 'og:description') ||
       getMeta(html, 'description') ||
-      'Product description is currently unavailable.';
-
-    const cleanDescription = decodeHTML(
-      String(description)
-        .replace(/<[^>]*>/g, ' ')
-        .replace(/\s+/g, ' ')
-    );
+      'The product page does not provide a readable description.';
 
     return {
       name: decodeHTML(name),
-      description: cleanDescription,
+      description: decodeHTML(
+        String(description)
+          .replace(/<[^>]*>/g, ' ')
+          .replace(/\s+/g, ' ')
+      ),
       url: productUrl
     };
 
@@ -218,15 +210,15 @@ async function getProductDetails(productUrl) {
     return {
       name: nameFromURL(productUrl),
       description:
-        'The product description could not be retrieved.',
+        'The full product description could not be retrieved. Please check the LOT61 product page.',
       url: productUrl
     };
   }
 }
 
-// ==========================================
-// MAIN API HANDLER
-// ==========================================
+// --------------------------------------------------
+// MAIN API
+// --------------------------------------------------
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
@@ -239,7 +231,7 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    // STEP 1: READ GOOGLE SHEETS
+    // Read Google Sheets.
 
     const sheetURL =
       `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv`;
@@ -260,18 +252,13 @@ module.exports = async function handler(req, res) {
     const rows = parseCSV(csv);
 
     if (rows.length < 2) {
-      throw new Error(
-        'Google Sheet contains no coffee data'
-      );
+      throw new Error('Google Sheet contains no coffee data');
     }
 
-    // STEP 2: READ COLUMN HEADINGS
+    // Read column headings.
 
     const headers = rows[0].map(header =>
-      header
-        .replace(/^\uFEFF/, '')
-        .trim()
-        .toLowerCase()
+      header.replace(/^\uFEFF/, '').trim().toLowerCase()
     );
 
     const activeIndex = headers.indexOf('active');
@@ -284,24 +271,27 @@ module.exports = async function handler(req, res) {
       );
     }
 
-    // STEP 3: FIND ALL ACTIVE COFFEES
+    // FIND ALL ACTIVE COFFEES.
+    // Important: filter retrieves every matching row.
 
     const activeRows = rows.slice(1).filter(row => {
       const isActive =
-        (row[activeIndex] || '')
-          .trim()
-          .toLowerCase() === 'true';
+        (row[activeIndex] || '').trim().toLowerCase() === 'true';
 
       const isAvailable =
         availableIndex === -1 ||
-        (row[availableIndex] || '')
-          .trim()
-          .toLowerCase() === 'true';
+        (row[availableIndex] || '').trim().toLowerCase() === 'true';
 
-      return isActive && isAvailable;
+      const productUrl = (row[urlIndex] || '').trim();
+
+      return (
+        isActive &&
+        isAvailable &&
+        /^https?:\/\//i.test(productUrl)
+      );
     });
 
-    // STEP 4: CHECK IF ANY COFFEES ARE AVAILABLE
+    // No active coffees.
 
     if (activeRows.length === 0) {
       return res.status(200).json({
@@ -313,52 +303,30 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // STEP 5: RETRIEVE EVERY ACTIVE COFFEE
+    // Retrieve every active coffee's product information.
 
     const coffees = await Promise.all(
-      activeRows.map(async row => {
-        const productUrl =
-          (row[urlIndex] || '').trim();
-
-        if (!/^https?:\/\//i.test(productUrl)) {
-          console.error(
-            'Invalid product URL:',
-            productUrl
-          );
-
-          return null;
-        }
-
-        return await getProductDetails(productUrl);
+      activeRows.map(row => {
+        const productUrl = row[urlIndex].trim();
+        return getProductDetails(productUrl);
       })
     );
 
-    const validCoffees = coffees.filter(Boolean);
-
-    // STEP 6: RETURN ALL COFFEES
+    // Return the complete list.
 
     return res.status(200).json({
-      available: validCoffees.length > 0,
-      count: validCoffees.length,
-
-      // All active coffees.
-      coffees: validCoffees,
-
-      // Backwards compatibility with older chat.js.
-      coffee: validCoffees[0] || null
+      available: true,
+      count: coffees.length,
+      coffees
     });
 
   } catch (error) {
-    console.error(
-      'Single-origin API error:',
-      error
-    );
+    console.error('Single-origin API error:', error);
 
     return res.status(500).json({
       available: false,
       count: 0,
       coffees: [],
-      coffee: null,
       error:
         'Could not retrieve current single-origin information.'
     });

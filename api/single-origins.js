@@ -1,5 +1,7 @@
 
+
 'use strict';
+
 const cheerio = require('cheerio');
 
 // ==========================================
@@ -92,33 +94,56 @@ function cleanText(text) {
     .trim();
 }
 
-function extractSection(text, startHeading, endHeading) {
-  const start = text.indexOf(startHeading);
-
-  if (start === -1) return '';
-
-  const contentStart = start + startHeading.length;
-  const end = text.indexOf(endHeading, contentStart);
-
-  return cleanText(
-    text.substring(
-      contentStart,
-      end === -1 ? text.length : end
+function getHeadingValue($, headingText) {
+  const heading = $('h1, h2, h3, h4, h5, h6')
+    .filter((_, el) =>
+      cleanText($(el).text()).toLowerCase() ===
+      headingText.toLowerCase()
     )
-  );
+    .first();
+
+  if (!heading.length) return '';
+
+  const parts = [];
+  let current = heading.next();
+
+  while (current.length) {
+    if (/^h[1-6]$/i.test(current[0].tagName)) break;
+
+    const value = cleanText(current.text());
+    if (value) parts.push(value);
+
+    current = current.next();
+  }
+
+  return cleanText(parts.join(' '));
 }
 
-function extractValue(text, label, nextLabels) {
-  const next = nextLabels.join('|');
+function getCoffeeStory($, coffeeName) {
+  const heading = $('h1, h2, h3, h4')
+    .filter((_, el) =>
+      cleanText($(el).text()).toLowerCase() ===
+      `about ${coffeeName}`.toLowerCase()
+    )
+    .first();
 
-  const regex = new RegExp(
-    label + '\\s+(.+?)(?=\\s+(?:' + next + ')\\b|$)',
-    'i'
-  );
+  if (!heading.length) return '';
 
-  const match = text.match(regex);
+  const paragraphs = [];
+  let current = heading.next();
 
-  return match ? cleanText(match[1]) : '';
+  while (current.length) {
+    if (/^h[1-6]$/i.test(current[0].tagName)) break;
+
+    if (current.is('p')) {
+      const paragraph = cleanText(current.text());
+      if (paragraph) paragraphs.push(paragraph);
+    }
+
+    current = current.next();
+  }
+
+  return paragraphs.join('\n\n');
 }
 
 async function scrapeLot61Coffee(productUrl) {
@@ -147,69 +172,33 @@ async function scrapeLot61Coffee(productUrl) {
   const html = await response.text();
   const $ = cheerio.load(html);
 
-  const pageText = cleanText($('body').text());
-
   const name = cleanText($('h1').first().text());
-
-  const story = extractSection(
-    pageText,
-    `About ${name}`,
-    'Tasting Notes'
-  );
-
-  const tasting = extractSection(
-    pageText,
-    'Tasting Notes',
-    'Farm Specifications'
-  );
-
-  const farm = extractSection(
-    pageText,
-    'Farm Specifications',
-    'The Journey'
-  );
-
-  const nextLabels = [
-    'Body',
-    'Acidity',
-    'Cupping Score',
-    'Roast time',
-    'Agtron',
-    'Country',
-    'Region',
-    'Cultivar',
-    'Altitude',
-    'Processing',
-    'The Journey',
-    'Dose',
-    'Volume',
-    'Extraction'
-  ];
 
   const coffee = {
     name,
     url: url.toString(),
-    description: story,
+
+    description: getCoffeeStory($, name),
 
     tastingNotes: {
-      flavours: extractValue(tasting, 'Flavour Notes', nextLabels),
-      body: extractValue(tasting, 'Body', nextLabels),
-      acidity: extractValue(tasting, 'Acidity', nextLabels),
-      cuppingScore: extractValue(tasting, 'Cupping Score', nextLabels)
+      flavours: getHeadingValue($, 'Flavour Notes'),
+      body: getHeadingValue($, 'Body'),
+      acidity: getHeadingValue($, 'Acidity'),
+      cuppingScore: getHeadingValue($, 'Cupping Score')
     },
 
     farmSpecifications: {
-      country: extractValue(farm, 'Country', nextLabels),
-      region: extractValue(farm, 'Region', nextLabels),
-      cultivar: extractValue(farm, 'Cultivar', nextLabels),
-      altitude: extractValue(farm, 'Altitude', nextLabels),
-      processing: extractValue(farm, 'Processing', nextLabels)
+      country: getHeadingValue($, 'Country'),
+      region: getHeadingValue($, 'Region'),
+      cultivar: getHeadingValue($, 'Cultivar'),
+      altitude: getHeadingValue($, 'Altitude'),
+      processing: getHeadingValue($, 'Processing')
     },
 
     brewing: {
-      dose: extractValue(pageText, 'Dose', nextLabels),
-      volume: extractValue(pageText, 'Volume', nextLabels),
-      extraction: extractValue(pageText, 'Extraction', nextLabels)
+      dose: getHeadingValue($, 'Dose'),
+      volume: getHeadingValue($, 'Volume'),
+      extraction: getHeadingValue($, 'Extraction')
     }
   };
 
@@ -221,6 +210,7 @@ async function scrapeLot61Coffee(productUrl) {
 
   return coffee;
 }
+
 
 // ==========================================
 // API HANDLER
@@ -255,7 +245,6 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  
   // Return EVERY coffee in the database
   const coffees = Object.values(COFFEES);
 
@@ -265,4 +254,3 @@ module.exports = async function handler(req, res) {
     coffees
   });
 };
-

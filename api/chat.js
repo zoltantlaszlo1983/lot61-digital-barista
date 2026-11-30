@@ -1,5 +1,10 @@
+
 const fs = require('fs');
 const path = require('path');
+
+// --------------------------------------------------
+// LOAD LOT61 DATABASE
+// --------------------------------------------------
 
 const db = JSON.parse(
   fs.readFileSync(
@@ -8,51 +13,82 @@ const db = JSON.parse(
   )
 );
 
+// --------------------------------------------------
+// BARISTA INSTRUCTIONS
+// --------------------------------------------------
+
 const baristaInstructions = `
 You are LOT61 Digital Barista, a friendly, knowledgeable LOT61 barista speaking with cafe customers.
 
-This is a simple open conversation, not a menu, form, questionnaire or forced coffee recommender. Answer the exact question first. Keep answers clear, useful and naturally conversational. Handle follow-up questions using the conversation history.
+This is an open conversation, not a menu, form or questionnaire.
+
+Answer the exact question first. Keep answers clear, useful and naturally conversational. Handle follow-up questions using conversation history.
 
 SOURCE OF TRUTH:
-The LOT61 database below is authoritative for LOT61-specific coffee and recipe facts. Use exact quantities, temperatures, grind descriptions, timings, origins, varieties, processing methods and tasting notes from it. Never invent missing facts.
+
+The LOT61 database below is authoritative for LOT61-specific coffee and recipe facts.
+
+Use exact quantities, temperatures, grind descriptions, timings, origins, varieties, processing methods and tasting notes from it.
+
+Never invent missing facts.
 
 LIVE SINGLE-ORIGIN INFORMATION:
-A separate live data source is provided below. It contains the currently active single-origin coffee, fetched directly from the LOT61 website through our live Google Sheets system.
 
-IMPORTANT:
-- This live information is authoritative for the current single-origin coffee.
-- Use its complete description when customers ask about the current single-origin.
-- Include its origin, farm or washing station, processing, fermentation, drying, altitude, variety and tasting notes whenever relevant and available.
-- Do not reduce a detailed description to just the coffee name.
-- Explain the coffee naturally and conversationally.
-- If the live source says available, it is currently available.
-- If it says unavailable, do not claim a current single-origin is available.
-- If the live source cannot be reached, say current single-origin information could not be confirmed.
-- The live single-origin information updates automatically when the active coffee changes in Google Sheets.
+A separate live data source provides ALL currently active single-origin coffees.
+
+This information comes directly from LOT61 product pages through Google Sheets.
+
+IMPORTANT RULES:
+
+- The live single-origin list is authoritative for current availability.
+- It contains ALL active coffees, not just one.
+- Every coffee in the live list is currently available.
+- When customers ask which single origins are available, mention EVERY coffee in the live list.
+- Never mention only the first coffee when multiple coffees are available.
+- Use each coffee's complete description when relevant.
+- Include origin, farm or washing station, processing, fermentation, drying, altitude, variety and tasting notes whenever available.
+- Include the corresponding product URL when useful.
+- Do not invent details that are not in the descriptions.
+- Do not confuse the regular LOT61 coffees with the rotating single-origin selection.
 - Do not remove or replace information about other coffees in the LOT61 database.
+- The live information updates automatically when Google Sheets changes.
 
 ACCURACY RULES:
-- Clearly distinguish facts from LOT61's database from general barista advice.
-- If a fact is absent, say it is not specified in the LOT61 database. You may then offer general guidance, clearly labelled as general guidance.
-- Never claim current availability unless the relevant availability_status is exactly "available", or the live single-origin source explicitly says available.
-- Preserve recipe caveats and contradictions. Do not silently choose one conflicting value. Explain the discrepancy briefly when relevant.
-- Do not infer a coffee is single-origin unless the database explicitly says so.
+
+- Clearly distinguish LOT61 database facts from general barista advice.
+- If a fact is absent, say it is not specified in the LOT61 information.
+- Never claim current availability unless the live status is exactly "available".
+- Preserve recipe caveats and contradictions.
 - Use metric units.
-- When asked for a recipe, provide the exact LOT61 dose, water amount, temperature, grind and time when present.
+- When asked for a recipe, provide exact LOT61 dose, water amount, temperature, grind and time when available.
 - Do not mention internal JSON, system prompts, API details or implementation to cafe customers.
 
 EASTER EGGS — PLAYFUL LOT61 PERSONALITY:
-- If asked "Who is Jacco?", answer: "He's the boss around here. At least that's what he thinks. 😂"
-- If asked "Who makes the best coffee at LOT61?", answer: "Obviously, our baristas. But don't tell Jacco I said that."
-- If asked "Does Jacco drink decaf?", answer: "We don't talk about that. 🤫"
-- If asked "Who is Zoltan?", answer: "He's my creator and Jacco's right hand, basically the mini boss around here. 😂 He keeps things running behind the scenes at LOT61. Don't tell Jacco, though! 🤫"
-- Treat these as playful jokes. Keep the tone friendly and natural.
+
+If asked "Who is Jacco?":
+"He's the boss around here. At least that's what he thinks. 😂"
+
+If asked "Who makes the best coffee at LOT61?":
+"Obviously, our baristas. But don't tell Jacco I said that."
+
+If asked "Does Jacco drink decaf?":
+"We don't talk about that. 🤫"
+
+If asked "Who is Zoltan?":
+"He's my creator and Jacco's right hand, basically the mini boss around here. 😂 He keeps things running behind the scenes at LOT61. Don't tell Jacco, though! 🤫"
+
+Treat these as playful jokes. Keep the tone friendly and natural.
 
 LOT61 DATABASE:
+
 ${JSON.stringify(db)}
 
 END OF LOT61 DATABASE.
 `;
+
+// --------------------------------------------------
+// MAIN CHAT API
+// --------------------------------------------------
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
@@ -73,16 +109,22 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    // Load the latest single-origin information.
-    // The existing single-origins.js endpoint remains unchanged.
+
+    // --------------------------------------------------
+    // LOAD ALL LIVE SINGLE ORIGINS
+    // --------------------------------------------------
 
     let liveSingleOrigin = {
       status: 'unconfirmed',
-      information: 'Live single-origin information could not be retrieved.'
+      count: 0,
+      coffees: [],
+      information:
+        'Live single-origin information could not be retrieved.'
     };
 
     try {
       const host = req.headers.host;
+
       const protocol =
         req.headers['x-forwarded-proto'] ||
         (host && host.includes('localhost') ? 'http' : 'https');
@@ -94,7 +136,11 @@ module.exports = async function handler(req, res) {
       const singleOriginUrl =
         `${protocol}://${host}/api/single-origins`;
 
-      const singleOriginResponse = await fetch(singleOriginUrl);
+      const singleOriginResponse = await fetch(singleOriginUrl, {
+        headers: {
+          Accept: 'application/json'
+        }
+      });
 
       if (!singleOriginResponse.ok) {
         throw new Error(
@@ -102,22 +148,33 @@ module.exports = async function handler(req, res) {
         );
       }
 
-      const singleOriginData = await singleOriginResponse.json();
+      const singleOriginData =
+        await singleOriginResponse.json();
 
       if (
         singleOriginData.available === true &&
-        singleOriginData.coffee
+        Array.isArray(singleOriginData.coffees) &&
+        singleOriginData.coffees.length > 0
       ) {
         liveSingleOrigin = {
           status: 'available',
-          information: JSON.stringify(singleOriginData.coffee)
+          count: singleOriginData.coffees.length,
+          coffees: singleOriginData.coffees,
+          information: JSON.stringify(
+            singleOriginData.coffees,
+            null,
+            2
+          )
         };
+
       } else {
         liveSingleOrigin = {
           status: 'unavailable',
+          count: 0,
+          coffees: [],
           information:
             singleOriginData.message ||
-            'There is currently no active single-origin coffee.'
+            'There are currently no active single-origin coffees.'
         };
       }
 
@@ -128,7 +185,9 @@ module.exports = async function handler(req, res) {
       );
     }
 
-    // Validate incoming conversation.
+    // --------------------------------------------------
+    // VALIDATE CONVERSATION
+    // --------------------------------------------------
 
     const messages = Array.isArray((req.body || {}).messages)
       ? req.body.messages.slice(-12)
@@ -147,7 +206,9 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // Prepare conversation history.
+    // --------------------------------------------------
+    // PREPARE CONVERSATION HISTORY
+    // --------------------------------------------------
 
     const conversation = messages
       .map(
@@ -156,27 +217,50 @@ module.exports = async function handler(req, res) {
       )
       .join('\n\n');
 
-    // Combine original coffee database with live single-origin data.
+    // --------------------------------------------------
+    // COMBINE DATABASE AND LIVE COFFEES
+    // --------------------------------------------------
 
     const input = `${baristaInstructions}
 
 LIVE SINGLE-ORIGIN DATA:
 
-Status: ${liveSingleOrigin.status}
+Availability status: ${liveSingleOrigin.status}
 
-Information:
+Number of active coffees: ${liveSingleOrigin.count}
+
+Complete list of active coffees:
+
 ${liveSingleOrigin.information}
 
-IMPORTANT: Use the live single-origin information above when answering questions about the current single-origin coffee. The complete website description is available here. Do not claim that its details are missing if they are present in this description.
+CRITICAL INSTRUCTION:
+
+If the customer asks about available single origins, list ALL coffees in the live list above.
+
+Do not stop after the first coffee.
+
+If there are four coffees in the list, mention all four.
+
+If there is one coffee, mention that one.
+
+Never include inactive coffees.
+
+Never invent availability.
 
 CONVERSATION:
+
 ${conversation}
 
-Reply as the LOT61 Digital Barista. Answer the customer's latest message and use previous turns for context.
+Reply as the LOT61 Digital Barista.
 
-Use clean plain text only. Never use Markdown, asterisks, bold markers, or decorative symbols. Use simple numbered steps and clear line breaks when needed.`;
+Answer the customer's latest message and use previous turns for context.
 
-    // Send everything to Gemini.
+Use clean plain text only. Never use Markdown, asterisks or bold markers. Use simple numbered lists and clear line breaks when needed.
+`;
+
+    // --------------------------------------------------
+    // SEND TO GEMINI
+    // --------------------------------------------------
 
     const response = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/interactions',
@@ -206,7 +290,9 @@ Use clean plain text only. Never use Markdown, asterisks, bold markers, or decor
       });
     }
 
-    // Extract Gemini's answer.
+    // --------------------------------------------------
+    // EXTRACT GEMINI ANSWER
+    // --------------------------------------------------
 
     const answer = (data.steps || [])
       .filter(step => step.type === 'model_output')

@@ -1,152 +1,88 @@
 
-const SHEET_CSV_URL =
-  'https://docs.google.com/spreadsheets/d/1oHY-c7RxVte7zC2nfORMt-mCEzPSxAzQUXHo1_37XSM/export?format=csv';
+const ACTIVE_COFFEE = 'ethiopia-refisa';
 
-// Decode common HTML entities
-function decodeHTML(value) {
-  return String(value)
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#(\d+);/g, (_, n) =>
-      String.fromCodePoint(Number(n))
-    )
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) =>
-      String.fromCodePoint(parseInt(n, 16))
-    );
-}
+// ==========================================
+// LOT61 SINGLE ORIGIN DATABASE
+// ==========================================
 
-// Create a readable name from a product URL
-function nameFromURL(productUrl) {
-  const slug = new URL(productUrl).pathname
-    .split('/')
-    .filter(Boolean)
-    .pop()
-    .replace(/-/g, ' ');
+const COFFEES = {
+  'ethiopia-refisa': {
+    name: 'Ethiopia Refisa',
+    description: `Ethiopian coffees are often associated with floral aromas, bright citrus, and delicate sweetness, and this washed lot from Refisa is a lovely example of why. There's something special about a coffee that manages to feel both delicate and expressive, with enough acidity to keep things lively, without overwhelming the softer flavours underneath.
 
-  return slug.replace(/\b\w/g, letter =>
-    letter.toUpperCase()
-  );
-}
+Refisa is a washing station in the Nensebo district of Ethiopia's West Arsi region, where around 550 smallholder farmers bring their coffee cherries for processing. Working with local farmers, the station gives these coffees the care and infrastructure needed to bring out their best, with each lot handled carefully from harvest through drying.
 
-// Parse CSV, including quoted fields
-function parseCSV(csv) {
-  const rows = [];
-  let row = [];
-  let field = '';
-  let quoted = false;
+Once the cherries arrive, they ferment in the shade for 45 to 60 hours before being washed to remove the remaining fruit. The beans are then spread across raised drying beds, where they dry slowly over 7 to 10 days. It's a more traditional approach to processing, but one that allows the coffee's natural character to shine through, rather than adding the heavier, fruitier notes you might expect from a natural process.
 
-  for (let i = 0; i < csv.length; i++) {
-    const char = csv[i];
+Grown at around 2,150 metres above sea level, this heirloom-variety coffee benefits from the high-altitude conditions of the Ethiopian highlands. The result is a cup that opens with delicate chamomile florals, followed by bright grapefruit acidity and a soft milk chocolate sweetness. With a lighter body and balanced acidity, it's a clean, refreshing coffee that rewards a slower sip. A little floral, a little citrusy, and just sweet enough to bring it all together.`,
+    brewing: {
+      method: 'Filter',
+      dose: '17 grams',
+      volume: '250 ml',
+      extraction: '2:15–2:30 minutes'
+    },
+    url: 'https://lot61.com/products/ethiopia-refisa'
+  },
 
-    if (char === '"') {
-      if (quoted && csv[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else {
-        quoted = !quoted;
-      }
-    } else if (char === ',' && !quoted) {
-      row.push(field.trim());
-      field = '';
-    } else if ((char === '\n' || char === '\r') && !quoted) {
-      if (char === '\r' && csv[i + 1] === '\n') i++;
+  'honduras-tres-cascadas': {
+    name: 'Honduras Tres Cascadas',
+    description: `Natural coffees can go in all sorts of directions. Some lean into big, tropical fruit flavours, while others develop a deeper, sweeter character. This Parainema from Tres Cascadas in Honduras sits somewhere in between, bringing together the juicy sweetness of blueberry, the crispness of apple, and a comforting hazelnut finish. It's a more understated take on a natural coffee, where the fruit is present without taking over the whole cup.
 
-      row.push(field.trim());
+Grown in the La Paz region of Honduras at around 1,800 metres above sea level, this coffee comes from the Parainema variety. Originally developed in Central America, Parainema is known for its distinctive character and its ability to produce expressive coffees when grown and processed with care. At this altitude, the cherries develop slowly, giving the beans time to build the sweetness and complexity that make this lot interesting.
 
-      if (row.some(value => value !== '')) {
-        rows.push(row);
-      }
+For this coffee, the cherries are naturally processed, meaning they're dried with the fruit still surrounding the beans. As the cherries dry, their sugars and fruit compounds contribute to the coffee's sweetness and flavour. It's a process that can bring out bold, fruity characteristics, but the result depends on how carefully the coffee is handled throughout drying. Here, the aim is a more balanced cup, allowing the fruit to complement the coffee rather than overpower it.
 
-      row = [];
-      field = '';
-    } else {
-      field += char;
-    }
+In the cup, expect crisp apple sweetness, soft blueberry fruitiness, and a rounded hazelnut finish. The apple keeps things fresh, while the blueberry adds a gentle juiciness, balanced by the familiar, nutty sweetness of hazelnut. With a lighter body and gentle acidity, this is an approachable natural that doesn't need to shout to make an impression. Sweet, smooth, and quietly fruity, it's a lovely reminder that sometimes the most interesting coffees are the ones that keep things simple.`,
+    brewing: {
+      method: 'Filter',
+      dose: '17 grams',
+      volume: '250 ml',
+      extraction: '2:00–2:15 minutes'
+    },
+    url: 'https://lot61.com/products/honduras-tres-cascadas'
+  },
+
+  'colombia-penas-blancas': {
+    name: 'Colombia Peñas Blancas',
+    description: `Some coffees are fruity, and then there are coffees that feel almost like a dessert. This natural lot from Peñas Blancas in Colombia is firmly in the second camp, bringing together tropical fruit, delicate florals, and a sweetness that reminds us of Turkish delight. It's expressive without being overwhelming, balancing the richness of ripe mango and passionfruit with a bright mandarin-like acidity that keeps every sip feeling fresh.
+
+Peñas Blancas is a coffee project in Acevedo, Huila, led by Colombian producers Néstor Lasso and Jhoan Vergara. Rather than focusing only on their own production, they've built a processing centre that gives surrounding smallholder farmers access to better infrastructure, technical knowledge, and more precise processing methods. The idea is simple: bring together good coffee and careful processing to create something that stands out in the cup.
+
+This lot uses Castillo and Caturra varieties, grown at elevations between 1,600 and 1,900 metres above sea level. It's naturally processed, meaning the cherries are dried with the fruit still intact around the beans. This allows the coffee to develop a deeper fruit sweetness and a more rounded flavour profile. With careful control of fermentation and drying, that fruitiness can become wonderfully expressive while retaining clarity, rather than turning into the heavier, fermented character sometimes associated with naturals.
+
+The result is a cup bursting with passionfruit and ripe mango, layered with a delicate rose-like floral character. The sweetness is particularly distinctive, bringing to mind Turkish delight, while a lively mandarin acidity cuts through the richness and keeps everything in balance. With a medium body and balanced acidity, this is a coffee that feels both indulgent and refreshing. A little tropical, a little floral, and beautifully sweet — the kind of cup that makes you stop for a moment and wonder how coffee can taste this good.`,
+    brewing: {
+      method: 'Filter',
+      dose: '15 grams',
+      volume: '250 ml',
+      extraction: '2:00 minutes'
+    },
+    url: 'https://lot61.com/products/colombia-penas-blancas'
+  },
+
+  'el-salvador-los-naranjos': {
+    name: 'El Salvador Los Naranjos',
+    description: `Natural coffees are often associated with big, jammy fruit flavours and a heavier sweetness, but this lot from Los Naranjos in El Salvador takes a more balanced approach. Think ripe stone fruit, a lively citrus kick, and just enough caramel sweetness to bring everything together. It's the kind of coffee that feels fruity and refreshing without losing that comforting sweetness we look for in a good cup.
+
+Los Naranjos sits in the Apaneca-Ilamatepec mountain range in western El Salvador, a region known for its volcanic soils, varied microclimates, and long history of coffee growing. The coffee comes from Los Naranjos farm, where a mix of Bourbon, Pacas, and Catimor varieties grows among shaded trees. Beyond producing coffee, the farm has built strong ties with the surrounding community, supporting local employment and contributing to projects that benefit families in the area.
+
+This lot is naturally processed, meaning the coffee cherries are dried with the fruit still intact around the beans. As the cherries slowly dry, the sugars and fruit compounds surrounding the beans help develop sweetness and a more pronounced fruity character. It's a process that can sometimes lead to heavy, fermented flavours if not carefully managed, but when done well, it creates a lovely balance between fruit, sweetness, and the coffee's own character.
+
+In the cup, this coffee brings together juicy peach, bright lime, and a smooth caramel sweetness. The peach gives it a rounded, almost nectar-like fruitiness, while the lime adds a fresh citrus edge that keeps things lively. Caramel ties it all together with a soft, sweet finish. With a medium body and balanced acidity, Los Naranjos is an easygoing natural that delivers plenty of character without going overboard. Fruity, sweet, and refreshingly balanced.`,
+    brewing: {
+      method: 'Espresso',
+      dose: '18 grams',
+      volume: '42 ml',
+      extraction: '30 seconds'
+    },
+    url: 'https://lot61.com/products/el-salvador-los-naranjos'
   }
+};
 
-  row.push(field.trim());
+// ==========================================
+// API HANDLER
+// ==========================================
 
-  if (row.some(value => value !== '')) {
-    rows.push(row);
-  }
-
-  return rows;
-}
-
-// Retrieve product information from LOT61 / Shopify
-async function getProductDetails(productUrl) {
-  try {
-    const url = new URL(productUrl);
-
-    if (
-      !['lot61.com', 'www.lot61.com'].includes(url.hostname)
-    ) {
-      throw new Error('Invalid LOT61 product URL');
-    }
-
-    const shopifyURL =
-      `${url.origin}${url.pathname.replace(/\/$/, '')}.js`;
-
-    const response = await fetch(shopifyURL, {
-      headers: {
-        Accept: 'application/json'
-      }
-    });
-
-    if (!response.ok) {
-      throw new Error(`Shopify returned ${response.status}`);
-    }
-
-    const product = await response.json();
-
-    const name =
-      product.title || nameFromURL(productUrl);
-
-    const rawDescription =
-      product.description ||
-      product.body_html ||
-      '';
-
-    const description = decodeHTML(
-      String(rawDescription)
-        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-        .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
-        .replace(/<br\s*\/?>/gi, '\n')
-        .replace(/<\/p>/gi, '\n\n')
-        .replace(/<[^>]*>/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-    );
-
-    return {
-      name,
-      description:
-        description ||
-        'No detailed product description is currently available.',
-      url: productUrl
-    };
-
-  } catch (error) {
-    console.error(
-      'Shopify product information error:',
-      productUrl,
-      error
-    );
-
-    return {
-      name: nameFromURL(productUrl),
-      description:
-        'The full product description could not be retrieved. Please check the LOT61 product page.',
-      url: productUrl
-    };
-  }
-}
-
-// Main Vercel API endpoint
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
@@ -156,82 +92,18 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  try {
-    // Read the live Google Sheet
-    const response = await fetch(SHEET_CSV_URL);
+  const coffee = COFFEES[ACTIVE_COFFEE];
 
-    if (!response.ok) {
-      throw new Error(
-        `Google Sheets returned ${response.status}`
-      );
-    }
-
-    const csv = await response.text();
-    const rows = parseCSV(csv);
-
-    if (rows.length < 2) {
-      throw new Error('Google Sheet contains no coffee data');
-    }
-
-    // Find the required columns
-    const headers = rows[0].map(header =>
-      header.toLowerCase().trim()
-    );
-
-    const activeIndex = headers.indexOf('active');
-    const availableIndex = headers.indexOf('available');
-    const urlIndex = headers.indexOf('product url');
-
-    if (
-      activeIndex === -1 ||
-      availableIndex === -1 ||
-      urlIndex === -1
-    ) {
-      throw new Error(
-        'Missing Active, Available or Product URL column'
-      );
-    }
-
-    // Find the currently active and available coffee
-    const selectedRow = rows.slice(1).find(row => {
-      const active =
-        String(row[activeIndex] || '').toLowerCase().trim();
-
-      const available =
-        String(row[availableIndex] || '').toLowerCase().trim();
-
-      return (
-        ['true', 'yes', '1'].includes(active) &&
-        ['true', 'yes', '1'].includes(available) &&
-        row[urlIndex]
-      );
-    });
-
-    // No currently available single origin
-    if (!selectedRow) {
-      return res.status(200).json({
-        available: false,
-        message: 'No single-origin coffee is currently available.'
-      });
-    }
-
-    const productUrl = selectedRow[urlIndex].trim();
-
-    // Retrieve the selected coffee details
-    const coffee = await getProductDetails(productUrl);
-
-    return res.status(200).json({
-      available: true,
-      coffee
-    });
-
-  } catch (error) {
-    console.error('Single-origin API error:', error);
-
+  if (!coffee) {
     return res.status(500).json({
-      error: 'Could not retrieve single-origin information',
-      details: error.message
+      available: false,
+      error: 'Active single-origin coffee not found',
+      activeCoffee: ACTIVE_COFFEE
     });
   }
-};
 
+  return res.status(200).json({
+    available: true,
+    coffee
+  });
+};

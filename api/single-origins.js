@@ -1,5 +1,6 @@
 
 'use strict';
+const cheerio = require('cheerio');
 
 // ==========================================
 // LOT61 SINGLE ORIGIN DATABASE
@@ -79,6 +80,147 @@ In the cup, this coffee brings together juicy peach, bright lime, and a smooth c
     url: 'https://lot61.com/products/el-salvador-los-naranjos'
   }
 };
+
+
+// ==========================================
+// LOT61 PRODUCT PAGE SCRAPER
+// ==========================================
+
+function cleanText(text) {
+  return String(text || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractSection(text, startHeading, endHeading) {
+  const start = text.indexOf(startHeading);
+
+  if (start === -1) return '';
+
+  const contentStart = start + startHeading.length;
+  const end = text.indexOf(endHeading, contentStart);
+
+  return cleanText(
+    text.substring(
+      contentStart,
+      end === -1 ? text.length : end
+    )
+  );
+}
+
+function extractValue(text, label, nextLabels) {
+  const next = nextLabels.join('|');
+
+  const regex = new RegExp(
+    label + '\\s+(.+?)(?=\\s+(?:' + next + ')\\b|$)',
+    'i'
+  );
+
+  const match = text.match(regex);
+
+  return match ? cleanText(match[1]) : '';
+}
+
+async function scrapeLot61Coffee(productUrl) {
+  const url = new URL(productUrl);
+
+  if (
+    !['lot61.com', 'www.lot61.com'].includes(url.hostname) ||
+    !url.pathname.startsWith('/products/')
+  ) {
+    throw new Error('Only LOT61 product pages are allowed.');
+  }
+
+  const response = await fetch(url.toString(), {
+    headers: {
+      'User-Agent': 'LOT61-Digital-Barista/1.0'
+    },
+    signal: AbortSignal.timeout(15000)
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      `LOT61 page returned HTTP ${response.status}`
+    );
+  }
+
+  const html = await response.text();
+  const $ = cheerio.load(html);
+
+  const pageText = cleanText($('body').text());
+
+  const name = cleanText($('h1').first().text());
+
+  const story = extractSection(
+    pageText,
+    `About ${name}`,
+    'Tasting Notes'
+  );
+
+  const tasting = extractSection(
+    pageText,
+    'Tasting Notes',
+    'Farm Specifications'
+  );
+
+  const farm = extractSection(
+    pageText,
+    'Farm Specifications',
+    'The Journey'
+  );
+
+  const nextLabels = [
+    'Body',
+    'Acidity',
+    'Cupping Score',
+    'Roast time',
+    'Agtron',
+    'Country',
+    'Region',
+    'Cultivar',
+    'Altitude',
+    'Processing',
+    'The Journey',
+    'Dose',
+    'Volume',
+    'Extraction'
+  ];
+
+  const coffee = {
+    name,
+    url: url.toString(),
+    description: story,
+
+    tastingNotes: {
+      flavours: extractValue(tasting, 'Flavour Notes', nextLabels),
+      body: extractValue(tasting, 'Body', nextLabels),
+      acidity: extractValue(tasting, 'Acidity', nextLabels),
+      cuppingScore: extractValue(tasting, 'Cupping Score', nextLabels)
+    },
+
+    farmSpecifications: {
+      country: extractValue(farm, 'Country', nextLabels),
+      region: extractValue(farm, 'Region', nextLabels),
+      cultivar: extractValue(farm, 'Cultivar', nextLabels),
+      altitude: extractValue(farm, 'Altitude', nextLabels),
+      processing: extractValue(farm, 'Processing', nextLabels)
+    },
+
+    brewing: {
+      dose: extractValue(pageText, 'Dose', nextLabels),
+      volume: extractValue(pageText, 'Volume', nextLabels),
+      extraction: extractValue(pageText, 'Extraction', nextLabels)
+    }
+  };
+
+  if (!coffee.name || !coffee.description) {
+    throw new Error(
+      'Could not extract the coffee name or full description.'
+    );
+  }
+
+  return coffee;
+}
 
 // ==========================================
 // API HANDLER

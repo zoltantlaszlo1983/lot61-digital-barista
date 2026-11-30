@@ -61,6 +61,12 @@ function decodeHTML(value = '') {
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&nbsp;/g, ' ')
+    .replace(/&rsquo;|&lsquo;/g, "'")
+    .replace(/&rdquo;|&ldquo;/g, '"')
+    .replace(/&ndash;/g, '–')
+    .replace(/&mdash;/g, '—')
+    .replace(/&eacute;/g, 'é')
+    .replace(/&hellip;/g, '…')
     .replace(/&#(\d+);/g, (_, n) =>
       String.fromCodePoint(Number(n))
     )
@@ -68,6 +74,20 @@ function decodeHTML(value = '') {
       String.fromCodePoint(parseInt(n, 16))
     )
     .trim();
+}
+
+function htmlToText(html = '') {
+  return decodeHTML(
+    String(html)
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<(script|style|noscript|svg|iframe)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|section|article|h[1-6]|li|blockquote)>/gi, '\n\n')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n\s+/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+  ).trim();
 }
 
 function getMeta(html, key) {
@@ -108,7 +128,83 @@ function nameFromURL(url) {
 }
 
 // --------------------------------------------------
-// FIND PRODUCT INFORMATION
+// EXTRACT COMPLETE PRODUCT DESCRIPTION FROM PAGE
+// --------------------------------------------------
+
+function extractPageDescription(html) {
+  const candidates = [];
+
+  const openingTag = /<(div|section|article)\b([^>]*)>/gi;
+  let match;
+
+  while ((match = openingTag.exec(html)) !== null) {
+    const tag = match[1];
+    const attributes = match[2];
+
+    const classMatch = attributes.match(
+      /\bclass\s*=\s*(["'])(.*?)\1/i
+    );
+
+    if (!classMatch) continue;
+
+    const className = classMatch[2];
+
+    // Look specifically for product description containers.
+
+    if (!/description|product__content|product-content/i.test(className)) {
+      continue;
+    }
+
+    const start = match.index;
+    const tagPattern = new RegExp(
+      `<\\/?${tag}\\b[^>]*>`,
+      'gi'
+    );
+
+    tagPattern.lastIndex = start;
+
+    let depth = 0;
+    let end = -1;
+    let tagMatch;
+
+    // Find the complete container, including nested elements.
+
+    while ((tagMatch = tagPattern.exec(html)) !== null) {
+      const isClosing = /^<\//.test(tagMatch[0]);
+      const isSelfClosing = /\/>$/.test(tagMatch[0]);
+
+      if (isClosing) {
+        depth--;
+      } else if (!isSelfClosing) {
+        depth++;
+      }
+
+      if (depth === 0) {
+        end = tagPattern.lastIndex;
+        break;
+      }
+    }
+
+    if (end === -1) continue;
+
+    const containerHTML = html.slice(start, end);
+    const description = htmlToText(containerHTML);
+
+    if (description.length > 150) {
+      candidates.push(description);
+    }
+  }
+
+  // Prefer the longest real product description.
+  // This helps avoid short SEO descriptions.
+
+  candidates.sort((a, b) => b.length - a.length);
+
+  return candidates[0] || '';
+}
+
+// --------------------------------------------------
+// FIND PRODUCT STRUCTURED DATA
 // --------------------------------------------------
 
 function findProduct(data) {
@@ -147,10 +243,23 @@ function findProduct(data) {
 
 async function getProductDetails(productUrl) {
   try {
+    const parsedUrl = new URL(productUrl);
+
+    // Only allow official LOT61 product pages.
+
+    if (
+      !['lot61.com', 'www.lot61.com'].includes(parsedUrl.hostname) ||
+      !parsedUrl.pathname.startsWith('/products/')
+    ) {
+      throw new Error('Only official LOT61 product URLs are allowed.');
+    }
+
     const response = await fetch(productUrl, {
       headers: {
-        Accept: 'text/html'
-      }
+        Accept: 'text/html',
+        'User-Agent': 'Mozilla/5.0 LOT61 Digital Barista'
+      },
+      signal: AbortSignal.timeout(15000)
     });
 
     if (!response.ok) {
@@ -160,6 +269,8 @@ async function getProductDetails(productUrl) {
     }
 
     const html = await response.text();
+
+    // Read structured product information.
 
     let product = null;
 
@@ -178,25 +289,43 @@ async function getProductDetails(productUrl) {
       }
     }
 
-    const name =
+    // Get the full visible product description.
+
+    const pageDescription = extractPageDescription(html);
+
+    // Other description sources are fallbacks.
+
+    const structuredDescription =
+      product && product.description
+        ? htmlToText(product.description)
+        : '';
+
+    const metaDescription =
+      getMeta(html, 'og:description') ||
+      getMeta(html, 'description');
+
+    // Use the richest available description.
+
+    const description =
+      pageDescription.length > structuredDescription.length
+        ? pageDescription
+        : structuredDescription.length > metaDescription.length
+          ? structuredDescription
+          : metaDescription;
+
+    const title =
       (product && product.name) ||
       getMeta(html, 'og:title') ||
       (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] ||
       nameFromURL(productUrl);
 
-    const description =
-      (product && product.description) ||
-      getMeta(html, 'og:description') ||
-      getMeta(html, 'description') ||
-      'The product page does not provide a readable description.';
+    if (!description) {
+      throw new Error('No readable product description found.');
+    }
 
     return {
-      name: decodeHTML(name),
-      description: decodeHTML(
-        String(description)
-          .replace(/<[^>]*>/g, ' ')
-          .replace(/\s+/g, ' ')
-      ),
+      name: htmlToText(title),
+      description,
       url: productUrl
     };
 
@@ -210,7 +339,7 @@ async function getProductDetails(productUrl) {
     return {
       name: nameFromURL(productUrl),
       description:
-        'The full product description could not be retrieved. Please check the LOT61 product page.',
+        'The complete product description could not be retrieved. Please check the LOT61 product page.',
       url: productUrl
     };
   }
@@ -231,7 +360,7 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    // Read Google Sheets.
+    // Read the latest Google Sheets data.
 
     const sheetURL =
       `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv`;
@@ -239,7 +368,8 @@ module.exports = async function handler(req, res) {
     const sheetResponse = await fetch(sheetURL, {
       headers: {
         Accept: 'text/csv'
-      }
+      },
+      signal: AbortSignal.timeout(15000)
     });
 
     if (!sheetResponse.ok) {
@@ -271,8 +401,7 @@ module.exports = async function handler(req, res) {
       );
     }
 
-    // FIND ALL ACTIVE COFFEES.
-    // Important: filter retrieves every matching row.
+    // Find EVERY active and available coffee.
 
     const activeRows = rows.slice(1).filter(row => {
       const isActive =
@@ -291,33 +420,52 @@ module.exports = async function handler(req, res) {
       );
     });
 
-    // No active coffees.
-
     if (activeRows.length === 0) {
       return res.status(200).json({
         available: false,
         count: 0,
         coffees: [],
+        coffee: null,
         message:
           'There are currently no active single-origin coffees.'
       });
     }
 
-    // Retrieve every active coffee's product information.
+    // Retrieve all active product pages.
 
-    const coffees = await Promise.all(
-      activeRows.map(row => {
-        const productUrl = row[urlIndex].trim();
-        return getProductDetails(productUrl);
-      })
+    const results = await Promise.all(
+      activeRows.map(row =>
+        getProductDetails(row[urlIndex].trim())
+      )
     );
 
-    // Return the complete list.
+    // Keep successfully retrieved coffees.
+
+    const coffees = results.filter(coffee =>
+      coffee.description &&
+      !coffee.description.startsWith(
+        'The complete product description could not be retrieved'
+      )
+    );
+
+    if (coffees.length === 0) {
+      return res.status(502).json({
+        available: false,
+        count: 0,
+        coffees: [],
+        coffee: null,
+        error: 'Could not retrieve any complete coffee descriptions.'
+      });
+    }
+
+    // Return the entire collection.
+    // "coffee" is retained for compatibility with older chat.js versions.
 
     return res.status(200).json({
       available: true,
       count: coffees.length,
-      coffees
+      coffees,
+      coffee: coffees[0]
     });
 
   } catch (error) {
@@ -327,8 +475,10 @@ module.exports = async function handler(req, res) {
       available: false,
       count: 0,
       coffees: [],
+      coffee: null,
       error:
         'Could not retrieve current single-origin information.'
     });
   }
 };
+

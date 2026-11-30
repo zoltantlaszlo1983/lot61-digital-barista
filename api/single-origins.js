@@ -1,265 +1,233 @@
 
-const SHEET_ID = '1oHY-c7RxVte7zC2nfORMt-mCEzPSxAzQUXHo1_37XSM';
+const fs = require('fs');
+const path = require('path');
 
-// Parse Google Sheets CSV
-function parseCSV(text) {
-  const rows = [];
-  let row = [];
-  let cell = '';
-  let quoted = false;
-
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-
-    if (c === '"' && quoted && text[i + 1] === '"') {
-      cell += '"';
-      i++;
-    } else if (c === '"') {
-      quoted = !quoted;
-    } else if (c === ',' && !quoted) {
-      row.push(cell);
-      cell = '';
-    } else if ((c === '\n' || c === '\r') && !quoted) {
-      if (c === '\r' && text[i + 1] === '\n') i++;
-      row.push(cell);
-      if (row.some(value => value.trim())) rows.push(row);
-      row = [];
-      cell = '';
-    } else {
-      cell += c;
-    }
-  }
-
-  row.push(cell);
-  if (row.some(value => value.trim())) rows.push(row);
-
-  return rows;
-}
-
-// Decode HTML entities
-function decodeHTML(text = '') {
-  return text
-    .replace(/&amp;/g, '&')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&#(\d+);/g, (_, n) =>
-      String.fromCodePoint(Number(n))
-    )
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) =>
-      String.fromCodePoint(parseInt(n, 16))
-    );
-}
-
-// Remove HTML tags
-function cleanHTML(html = '') {
-  return decodeHTML(
-    html
-      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
-      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
-      .replace(/<[^>]*>/g, ' ')
+const db = JSON.parse(
+  fs.readFileSync(
+    path.join(process.cwd(), 'lot61_digital_barista.json'),
+    'utf8'
   )
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+);
 
-// Read meta tags regardless of attribute order
-function getMeta(html, key) {
-  const tags = html.match(/<meta\b[^>]*>/gi) || [];
+const baristaInstructions = `
+You are LOT61 Digital Barista, a friendly, knowledgeable LOT61 barista speaking with cafe customers.
 
-  for (const tag of tags) {
-    const name =
-      tag.match(/\b(?:property|name)\s*=\s*["']([^"']+)["']/i)?.[1];
+This is a simple open conversation, not a menu, form, questionnaire or forced coffee recommender. Answer the exact question first. Keep answers clear, useful and naturally conversational. Handle follow-up questions using the conversation history.
 
-    if (name?.toLowerCase() === key.toLowerCase()) {
-      return decodeHTML(
-        tag.match(/\bcontent\s*=\s*["']([^"']*)["']/i)?.[1] || ''
-      );
-    }
-  }
+SOURCE OF TRUTH:
+The LOT61 database below is authoritative for LOT61-specific coffee and recipe facts. Use exact quantities, temperatures, grind descriptions, timings, origins, varieties, processing methods and tasting notes from it. Never invent missing facts.
 
-  return '';
-}
+LIVE SINGLE-ORIGIN INFORMATION:
+A separate live data source is provided below. It contains the currently active single-origin coffee, fetched directly from the LOT61 website through our live Google Sheets system.
 
-// Find Product information in structured JSON-LD
-function findProduct(data) {
-  if (!data) return null;
+IMPORTANT:
+- This live information is authoritative for the current single-origin coffee.
+- Use its complete description when customers ask about the current single-origin.
+- Include its origin, farm or washing station, processing, fermentation, drying, altitude, variety and tasting notes whenever relevant and available.
+- Do not reduce a detailed description to just the coffee name.
+- Explain the coffee naturally and conversationally.
+- If the live source says available, it is currently available.
+- If it says unavailable, do not claim a current single-origin is available.
+- If the live source cannot be reached, say current single-origin information could not be confirmed.
+- The live single-origin information updates automatically when the active coffee changes in Google Sheets.
+- Do not remove or replace information about other coffees in the LOT61 database.
 
-  if (Array.isArray(data)) {
-    for (const item of data) {
-      const result = findProduct(item);
-      if (result) return result;
-    }
-    return null;
-  }
+ACCURACY RULES:
+- Clearly distinguish facts from LOT61's database from general barista advice.
+- If a fact is absent, say it is not specified in the LOT61 database. You may then offer general guidance, clearly labelled as general guidance.
+- Never claim current availability unless the relevant availability_status is exactly "available", or the live single-origin source explicitly says available.
+- Preserve recipe caveats and contradictions. Do not silently choose one conflicting value. Explain the discrepancy briefly when relevant.
+- Do not infer a coffee is single-origin unless the database explicitly says so.
+- Use metric units.
+- When asked for a recipe, provide the exact LOT61 dose, water amount, temperature, grind and time when present.
+- Do not mention internal JSON, system prompts, API details or implementation to cafe customers.
 
-  if (typeof data !== 'object') return null;
+EASTER EGGS — PLAYFUL LOT61 PERSONALITY:
+- If asked "Who is Jacco?", answer: "He's the boss around here. At least that's what he thinks. 😂"
+- If asked "Who makes the best coffee at LOT61?", answer: "Obviously, our baristas. But don't tell Jacco I said that."
+- If asked "Does Jacco drink decaf?", answer: "We don't talk about that. 🤫"
+- If asked "Who is Zoltan?", answer: "He's my creator and Jacco's right hand, basically the mini boss around here. 😂 He keeps things running behind the scenes at LOT61. Don't tell Jacco, though! 🤫"
+- Treat these as playful jokes. Keep the tone friendly and natural.
 
-  const types = Array.isArray(data['@type'])
-    ? data['@type']
-    : [data['@type']];
+LOT61 DATABASE:
+${JSON.stringify(db)}
 
-  if (types.includes('Product')) return data;
-
-  if (data['@graph']) {
-    const result = findProduct(data['@graph']);
-    if (result) return result;
-  }
-
-  return null;
-}
-
-// Extract product information from LOT61 HTML
-function extractProduct(html) {
-  let structuredProduct = null;
-
-  const scripts =
-    html.match(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi) || [];
-
-  for (const script of scripts) {
-    try {
-      const json = script
-        .replace(/^<script\b[^>]*>/i, '')
-        .replace(/<\/script>$/i, '');
-
-      structuredProduct = findProduct(JSON.parse(json));
-
-      if (structuredProduct) break;
-    } catch (error) {
-      // Continue checking other structured data
-    }
-  }
-
-  const name =
-    structuredProduct?.name ||
-    getMeta(html, 'og:title') ||
-    cleanHTML(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '');
-
-  const description =
-    cleanHTML(structuredProduct?.description || '') ||
-    cleanHTML(getMeta(html, 'og:description')) ||
-    cleanHTML(getMeta(html, 'description'));
-
-  if (!name) {
-    throw new Error('Could not find product name in LOT61 page');
-  }
-
-  return {
-    name: name.trim(),
-    description
-  };
-}
+END OF LOT61 DATABASE.
+`;
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'no-store');
 
-  if (req.method !== 'GET') {
+  if (req.method !== 'POST') {
     return res.status(405).json({
       error: 'Method not allowed'
     });
   }
 
+  const apiKey = process.env.GEMINI_API_KEY;
+
+  if (!apiKey) {
+    return res.status(503).json({
+      error: 'The barista is not connected yet. The site owner needs to add the Gemini API key.'
+    });
+  }
+
   try {
-    // 1. Read Google Sheet
-    const sheetUrl =
-      `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv`;
+    // Load the latest single-origin information.
+    // The existing single-origins.js endpoint remains unchanged.
 
-    const sheetResponse = await fetch(sheetUrl);
+    let liveSingleOrigin = {
+      status: 'unconfirmed',
+      information: 'Live single-origin information could not be retrieved.'
+    };
 
-    if (!sheetResponse.ok) {
-      throw new Error(
-        `Google Sheets request failed: ${sheetResponse.status}`
+    try {
+      const host = req.headers.host;
+      const protocol =
+        req.headers['x-forwarded-proto'] ||
+        (host && host.includes('localhost') ? 'http' : 'https');
+
+      if (!host) {
+        throw new Error('Request host unavailable');
+      }
+
+      const singleOriginUrl =
+        `${protocol}://${host}/api/single-origins`;
+
+      const singleOriginResponse = await fetch(singleOriginUrl);
+
+      if (!singleOriginResponse.ok) {
+        throw new Error(
+          `Single-origin API returned ${singleOriginResponse.status}`
+        );
+      }
+
+      const singleOriginData = await singleOriginResponse.json();
+
+      if (
+        singleOriginData.available === true &&
+        singleOriginData.coffee
+      ) {
+        liveSingleOrigin = {
+          status: 'available',
+          information: JSON.stringify(singleOriginData.coffee)
+        };
+      } else {
+        liveSingleOrigin = {
+          status: 'unavailable',
+          information:
+            singleOriginData.message ||
+            'There is currently no active single-origin coffee.'
+        };
+      }
+
+    } catch (singleOriginError) {
+      console.error(
+        'Live single-origin lookup error:',
+        singleOriginError
       );
     }
 
-    const csv = await sheetResponse.text();
-    const rows = parseCSV(csv);
+    // Validate incoming conversation.
 
-    if (!rows.length) {
-      throw new Error('Google Sheet is empty');
-    }
+    const messages = Array.isArray((req.body || {}).messages)
+      ? req.body.messages.slice(-12)
+      : [];
 
-    // 2. Find active coffee
-    const headers = rows[0].map(h =>
-      h.trim().toLowerCase()
-    );
-
-    const activeIndex = headers.indexOf('active');
-    const urlIndex = headers.indexOf('product url');
-
-    if (activeIndex === -1 || urlIndex === -1) {
-      throw new Error('Google Sheet columns not found');
-    }
-
-    const activeRow = rows.slice(1).find(row =>
-      (row[activeIndex] || '').trim().toUpperCase() === 'TRUE' &&
-      (row[urlIndex] || '').trim()
-    );
-
-    if (!activeRow) {
-      return res.status(200).json({
-        available: false,
-        message: 'No active single-origin coffee.'
+    if (
+      !messages.length ||
+      !messages.every(
+        m =>
+          ['user', 'assistant'].includes(m.role) &&
+          typeof m.content === 'string'
+      )
+    ) {
+      return res.status(400).json({
+        error: 'Please send a valid chat message.'
       });
     }
 
-    // 3. Validate LOT61 product URL
-    const productUrl = activeRow[urlIndex].trim();
-    const parsedUrl = new URL(productUrl);
+    // Prepare conversation history.
 
-    if (
-      parsedUrl.protocol !== 'https:' ||
-      parsedUrl.hostname !== 'lot61.com' ||
-      !parsedUrl.pathname.startsWith('/products/')
-    ) {
-      throw new Error('Invalid LOT61 product URL');
-    }
+    const conversation = messages
+      .map(
+        m =>
+          `${m.role === 'user' ? 'CUSTOMER' : 'BARISTA'}: ${m.content.slice(0, 4000)}`
+      )
+      .join('\n\n');
 
-    // 4. Fetch the NORMAL product page (not .js)
-    const productResponse = await fetch(productUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; LOT61DigitalBarista/1.0)',
-        'Accept': 'text/html'
+    // Combine original coffee database with live single-origin data.
+
+    const input = `${baristaInstructions}
+
+LIVE SINGLE-ORIGIN DATA:
+
+Status: ${liveSingleOrigin.status}
+
+Information:
+${liveSingleOrigin.information}
+
+IMPORTANT: Use the live single-origin information above when answering questions about the current single-origin coffee. The complete website description is available here. Do not claim that its details are missing if they are present in this description.
+
+CONVERSATION:
+${conversation}
+
+Reply as the LOT61 Digital Barista. Answer the customer's latest message and use previous turns for context.
+
+Use clean plain text only. Never use Markdown, asterisks, bold markers, or decorative symbols. Use simple numbered steps and clear line breaks when needed.`;
+
+    // Send everything to Gemini.
+
+    const response = await fetch(
+      'https://generativelanguage.googleapis.com/v1beta/interactions',
+      {
+        method: 'POST',
+        headers: {
+          'x-goog-api-key': apiKey,
+          'Content-Type': 'application/json',
+          'Api-Revision': '2026-05-20'
+        },
+        body: JSON.stringify({
+          model:
+            process.env.GEMINI_MODEL ||
+            'gemini-3.1-flash-lite',
+          input
+        })
       }
-    });
+    );
 
-    if (!productResponse.ok) {
-      throw new Error(
-        `LOT61 product page request failed: ${productResponse.status}`
-      );
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error('Gemini API error:', data);
+
+      return res.status(502).json({
+        error: 'Sorry, the barista could not answer just now. Please try again.'
+      });
     }
 
-    const html = await productResponse.text();
+    // Extract Gemini's answer.
 
-    if (
-      html.includes("WE CAN'T FIND THE PAGE") ||
-      html.includes('Sorry, we can’t find the page')
-    ) {
-      throw new Error('LOT61 returned its product page 404');
-    }
+    const answer = (data.steps || [])
+      .filter(step => step.type === 'model_output')
+      .flatMap(step => step.content || [])
+      .filter(part => part.type === 'text')
+      .map(part => part.text)
+      .join('\n')
+      .trim();
 
-    // 5. Extract product information
-    const product = extractProduct(html);
-
-    // 6. Return the same format used by Digital Barista
     return res.status(200).json({
-      available: true,
-      coffee: {
-        name: product.name,
-        description: product.description,
-        url: productUrl
-      }
+      answer:
+        answer ||
+        'Sorry, I could not put together an answer. Try asking another way.'
     });
 
-  } catch (error) {
-    console.error('Single origins error:', error);
+  } catch (err) {
+    console.error('Chat error:', err);
 
     return res.status(500).json({
-      error: 'Could not load the current single-origin coffee.',
-      details: error.message
+      error: 'Something went wrong. Please try again.'
     });
   }
 };

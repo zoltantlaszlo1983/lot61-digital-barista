@@ -97,8 +97,6 @@ function isHeadingElement(element) {
   return /^h[1-6]$/i.test(element.tagName || '');
 }
 
-// Find a heading and collect the following text elements.
-// This does not assume that the heading and value are siblings.
 function getFollowingText($, headingText) {
   const elements = $('body *').toArray();
 
@@ -121,7 +119,6 @@ function getFollowingText($, headingText) {
       continue;
     }
 
-    // Ignore wrapper elements containing other text elements.
     const hasTextChildren = $(element)
       .find('p, span, dd, td, strong')
       .length > 0;
@@ -136,8 +133,6 @@ function getFollowingText($, headingText) {
   return '';
 }
 
-
-// Collect paragraphs belonging to the coffee story.
 function getCoffeeStory($, coffeeName) {
   const elements = $('body *').toArray();
 
@@ -267,12 +262,19 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  // Test the live Honduras product page.
-  if (req.query.scrape === 'honduras') {
+  // TEST ANY SINGLE-ORIGIN COFFEE
+  if (req.query.scrape) {
     try {
-      const coffee = await scrapeLot61Coffee(
-        'https://lot61.com/products/honduras-tres-cascadas'
-      );
+      const selectedCoffee = COFFEES[req.query.scrape];
+
+      if (!selectedCoffee) {
+        return res.status(404).json({
+          success: false,
+          error: 'Coffee not found'
+        });
+      }
+
+      const coffee = await scrapeLot61Coffee(selectedCoffee.url);
 
       return res.status(200).json({
         success: true,
@@ -286,7 +288,7 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  // Return every coffee in the database.
+  // RETURN EVERY COFFEE IN THE DATABASE
   const coffees = Object.values(COFFEES);
 
   return res.status(200).json({

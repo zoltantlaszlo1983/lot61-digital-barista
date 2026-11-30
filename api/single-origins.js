@@ -4,8 +4,15 @@
 const cheerio = require('cheerio');
 
 // ==========================================
+// GOOGLE SHEETS CONNECTION
+// ==========================================
+
+const SHEET_API_URL =
+  'https://script.google.com/macros/s/AKfycbyFuA8etiX25fT3qiatp8l50CAQaF0LMajFU9QgvZv3EjrjU46prH6CPflbE5auF37hyQ/exec';
+
+// ==========================================
 // LOT61 SINGLE ORIGIN DATABASE
-// All coffees are available simultaneously.
+// Permanent descriptions and brewing details
 // ==========================================
 
 const COFFEES = {
@@ -186,9 +193,7 @@ async function scrapeLot61Coffee(productUrl) {
   });
 
   if (!response.ok) {
-    throw new Error(
-      `LOT61 page returned HTTP ${response.status}`
-    );
+    throw new Error(`LOT61 page returned HTTP ${response.status}`);
   }
 
   const html = await response.text();
@@ -211,7 +216,6 @@ async function scrapeLot61Coffee(productUrl) {
   const coffee = {
     name,
     url: url.toString(),
-
     description,
 
     tastingNotes: {
@@ -249,6 +253,54 @@ async function scrapeLot61Coffee(productUrl) {
 
 
 // ==========================================
+// GOOGLE SHEETS ACTIVE COFFEES
+// ==========================================
+
+async function getActiveCoffeeUrls() {
+  const response = await fetch(SHEET_API_URL, {
+    method: 'GET',
+    redirect: 'follow',
+    headers: {
+      'Accept': 'application/json'
+    },
+    signal: AbortSignal.timeout(15000)
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      `Google Sheets returned HTTP ${response.status}`
+    );
+  }
+
+  const data = await response.json();
+
+  if (
+    data.success !== true ||
+    !Array.isArray(data.coffees)
+  ) {
+    throw new Error(
+      data.error || 'Invalid response from Google Sheets.'
+    );
+  }
+
+  const urls = [
+    ...new Set(
+      data.coffees
+        .map(coffee => coffee.url)
+        .filter(url => typeof url === 'string' && url.trim())
+        .map(url => url.trim())
+    )
+  ];
+
+  if (urls.length === 0) {
+    throw new Error('No active coffee URLs found in Google Sheets.');
+  }
+
+  return urls;
+}
+
+
+// ==========================================
 // API HANDLER
 // ==========================================
 
@@ -262,9 +314,9 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  // TEST ANY SINGLE-ORIGIN COFFEE
-  if (req.query.scrape) {
-    try {
+  try {
+    // TEST ONE COFFEE BY ITS DATABASE KEY
+    if (req.query.scrape) {
       const selectedCoffee = COFFEES[req.query.scrape];
 
       if (!selectedCoffee) {
@@ -280,20 +332,29 @@ module.exports = async function handler(req, res) {
         success: true,
         coffee
       });
-    } catch (error) {
-      return res.status(502).json({
-        success: false,
-        error: error.message
-      });
     }
+
+    // READ ACTIVE COFFEES FROM GOOGLE SHEETS
+    const activeUrls = await getActiveCoffeeUrls();
+
+    // SCRAPE ALL ACTIVE LOT61 PRODUCT PAGES
+    const coffees = await Promise.all(
+      activeUrls.map(url => scrapeLot61Coffee(url))
+    );
+
+    return res.status(200).json({
+      success: true,
+      available: coffees.length > 0,
+      count: coffees.length,
+      coffees
+    });
+
+  } catch (error) {
+    console.error('Single origins API error:', error);
+
+    return res.status(502).json({
+      success: false,
+      error: error.message
+    });
   }
-
-  // RETURN EVERY COFFEE IN THE DATABASE
-  const coffees = Object.values(COFFEES);
-
-  return res.status(200).json({
-    available: coffees.length > 0,
-    count: coffees.length,
-    coffees
-  });
 };

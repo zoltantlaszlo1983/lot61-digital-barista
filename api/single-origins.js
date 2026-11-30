@@ -236,6 +236,26 @@ module.exports = async function handler(req, res) {
     });
   }
 
+  // TEMPORARY SCRAPER TEST
+  if (req.query.scrape === 'honduras') {
+    try {
+      const coffee = await scrapeLot61Coffee(
+        'https://lot61.com/products/honduras-tres-cascadas'
+      );
+
+      return res.status(200).json({
+        success: true,
+        coffee
+      });
+    } catch (error) {
+      return res.status(502).json({
+        success: false,
+        error: error.message
+      });
+    }
+  }
+
+  
   // Return EVERY coffee in the database
   const coffees = Object.values(COFFEES);
 

@@ -173,8 +173,11 @@ module.exports = async function handler(req, res) {
       const data = await singleOriginResponse.json();
 
       const coffees = Array.isArray(data.coffees)
-        ? data.coffees
-        : [];
+  ? data.coffees
+  : data.coffee
+    ? [data.coffee]
+    : [];
+        
 
       if (data.available === true && coffees.length > 0) {
 

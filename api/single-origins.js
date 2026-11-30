@@ -93,8 +93,9 @@ module.exports = async function handler(req, res) {
     const productResponse = await fetch(parsedUrl.toString());
 
     if (!productResponse.ok) {
-      throw new Error('Could not read LOT61 product page');
-    }
+  throw new Error(`LOT61 product request failed: ${productResponse.status}`);
+}
+      
 
     const product = await productResponse.json();
 

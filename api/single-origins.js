@@ -1,28 +1,9 @@
 
-module.exports = async function handler(req, res) {
-  res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Cache-Control', 'no-store');
-
-  if (req.method !== 'GET') {
-    return res.status(405).json({
-      error: 'Method not allowed'
-    });
-  }
-
-  // Return EVERY coffee in the database
-  const coffees = Object.values(COFFEES);
-
-  return res.status(200).json({
-    available: coffees.length > 0,
-    count: coffees.length,
-    coffees: coffees
-  });
-};
-
-
+'use strict';
 
 // ==========================================
 // LOT61 SINGLE ORIGIN DATABASE
+// All coffees are available simultaneously.
 // ==========================================
 
 const COFFEES = {
@@ -104,6 +85,7 @@ In the cup, this coffee brings together juicy peach, bright lime, and a smooth c
 // ==========================================
 
 module.exports = async function handler(req, res) {
+  res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'no-store');
 
   if (req.method !== 'GET') {
@@ -112,18 +94,13 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  const coffee = COFFEES[ACTIVE_COFFEE];
-
-  if (!coffee) {
-    return res.status(500).json({
-      available: false,
-      error: 'Active single-origin coffee not found',
-      activeCoffee: ACTIVE_COFFEE
-    });
-  }
+  // Return EVERY coffee in the database
+  const coffees = Object.values(COFFEES);
 
   return res.status(200).json({
-    available: true,
-    coffee
+    available: coffees.length > 0,
+    count: coffees.length,
+    coffees
   });
 };
+
